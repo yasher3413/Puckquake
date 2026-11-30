@@ -1,10 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { magnitude } from "../lib/format";
 import { useClock } from "../live/clock";
 import { useLive } from "../live/store";
 import { SPEEDS } from "../live/timeline";
-import { energyTrace, groupSpikes, type Spike } from "./trace";
+import {
+  clampView,
+  energyTrace,
+  followNow,
+  groupSpikes,
+  maxZoom,
+  panView,
+  tickStep,
+  WHOLE,
+  zoomView,
+  type Spike,
+  type View,
+} from "./trace";
 
 const LIVE_SPAN_MS = 3 * 3600_000;
 const HEIGHT = 104;
@@ -55,9 +67,29 @@ export function Seismograph() {
 
   const replay = mode === "replay";
   const now = replay ? replayStart + replayT : wallNow;
-  const win = replay
+  const full = replay
     ? { from: replayStart, to: replayStart + replayDuration }
     : { from: now - LIVE_SPAN_MS, to: now + 2 * 60_000 };
+
+  // Zoom: the view is a slice of the full window. While "now" is in view the
+  // view follows it, so a zoomed live night or playing replay never runs off
+  // the edge; panning away from now stops that until it is back in view.
+  const span = full.to - full.from;
+  const maxZ = maxZoom(span);
+  // A new night or a switch between live and replay starts unzoomed.
+  const night = `${mode}:${replayStart}`;
+  const [saved, setSaved] = useState({ view: WHOLE, follow: true, night });
+  const stored = saved.night === night ? saved : { view: WHOLE, follow: true, night };
+  const setStored = (s: { view: View; follow: boolean }) => setSaved({ ...s, night });
+  const nowFrac = (now - full.from) / span;
+  let view = clampView(stored.view, maxZ);
+  if (stored.follow) view = followNow(view, nowFrac, maxZ);
+  const win = {
+    from: full.from + view.off * span,
+    to: full.from + (view.off + 1 / view.z) * span,
+  };
+  const setView = (v: View) =>
+    setStored({ view: v, follow: nowFrac >= v.off && nowFrac <= v.off + 1 / v.z });
 
   const spikes: Spike[] = useMemo(
     () =>
@@ -85,12 +117,15 @@ export function Seismograph() {
     .join("");
 
   const ticks: number[] = [];
-  const hour = 3600_000;
-  for (let t = Math.ceil(win.from / hour) * hour; t < win.to; t += hour) ticks.push(t);
-  // Label only as many hours as fit; every hour keeps its gridline. A label
+  const pxPerMs = plotW / (win.to - win.from);
+  // Whole window: a line every hour. Zoomed in: lines as fine as 5 minutes,
+  // never closer than a label's width.
+  const step = view.z > 1 ? tickStep(pxPerMs) : 3600_000;
+  for (let t = Math.ceil(win.from / step) * step; t < win.to; t += step) ticks.push(t);
+  // Label only as many lines as fit; every line keeps its gridline. A label
   // runs right from its line, or ends at the right edge when there is no room,
   // and is dropped if that would run into the label before it.
-  const labelEvery = Math.max(1, Math.ceil(64 / Math.max(1, (plotW * hour) / (win.to - win.from))));
+  const labelEvery = Math.max(1, Math.ceil(64 / Math.max(1, step * pxPerMs)));
   const LABEL_W = 60;
   const labels = new Map<number, { x: number; anchor: "start" | "end" }>();
   let prevEnd = -Infinity;
@@ -108,10 +143,114 @@ export function Seismograph() {
     const el = boxRef.current;
     if (!replay || !player || !el) return;
     const r = el.getBoundingClientRect();
-    player.seek(((clientX - r.left) / r.width) * replayDuration);
+    const frac = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+    player.seek(win.from + frac * (win.to - win.from) - replayStart);
   };
 
-  const visible = spikes.filter((s) => s.at >= win.from);
+  // Gestures read the latest render through a ref, so the listeners attach once.
+  const live = useRef({ view, maxZ, plotW, replay, seek, setView });
+  useLayoutEffect(() => {
+    live.current = { view, maxZ, plotW, replay, seek, setView };
+  });
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const frac = (clientX: number) => {
+      const r = el.getBoundingClientRect();
+      return Math.min(1, Math.max(0, (clientX - r.left) / Math.max(1, r.width)));
+    };
+    // Ctrl or cmd + scroll (and a trackpad pinch, which arrives the same way)
+    // zooms at the pointer; a sideways scroll pans once zoomed in. Plain
+    // scrolling is left to the page.
+    const onWheel = (e: WheelEvent) => {
+      const c = live.current;
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const d = Math.max(-60, Math.min(60, e.deltaY));
+        c.setView(zoomView(c.view, Math.exp(-d * 0.01), frac(e.clientX), c.maxZ));
+      } else if (c.view.z > 1 && (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey)) {
+        e.preventDefault();
+        c.setView(panView(c.view, e.shiftKey ? e.deltaY : e.deltaX, c.plotW, c.maxZ));
+      }
+    };
+    // A mouse seeks on press and while dragging. On a touch screen one finger
+    // drags sideways to seek a replay (or pan a zoomed live night), a tap
+    // seeks, two fingers pinch to zoom, and an upward swipe scrolls the page.
+    const pts = new Map<number, number>();
+    let pinch: { mid: number; d: number } | null = null;
+    let pinched = false;
+    let moved = 0;
+    const onDown = (e: PointerEvent) => {
+      pts.set(e.pointerId, e.clientX);
+      el.setPointerCapture?.(e.pointerId);
+      if (pts.size === 1) {
+        moved = 0;
+        pinched = false;
+        if (e.pointerType === "mouse" && live.current.replay) live.current.seek(e.clientX);
+      }
+      pinch = null;
+    };
+    const onMove = (e: PointerEvent) => {
+      const prev = pts.get(e.pointerId);
+      if (prev === undefined) return;
+      pts.set(e.pointerId, e.clientX);
+      const c = live.current;
+      if (pts.size >= 2) {
+        const [a, b] = [...pts.values()] as [number, number];
+        const mid = (a + b) / 2;
+        const d = Math.abs(a - b);
+        if (pinch && pinch.d > 8 && d > 8) {
+          let v = zoomView(c.view, d / pinch.d, frac(mid), c.maxZ);
+          v = panView(v, pinch.mid - mid, c.plotW, c.maxZ);
+          c.setView(v);
+        }
+        pinch = { mid, d };
+        pinched = true;
+        return;
+      }
+      if (pinched) return;
+      moved += Math.abs(e.clientX - prev);
+      if (e.pointerType === "mouse" && e.buttons !== 1) return;
+      if (c.replay) {
+        if (e.pointerType === "mouse" || moved > 4) c.seek(e.clientX);
+      } else if (c.view.z > 1 && moved > 4) {
+        c.setView(panView(c.view, prev - e.clientX, c.plotW, c.maxZ));
+      }
+    };
+    const onUp = (e: PointerEvent) => {
+      if (
+        e.type === "pointerup" &&
+        e.pointerType !== "mouse" &&
+        pts.size === 1 &&
+        !pinched &&
+        moved <= 4 &&
+        live.current.replay
+      )
+        live.current.seek(e.clientX);
+      pts.delete(e.pointerId);
+      pinch = null;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onUp);
+      el.removeEventListener("pointercancel", onUp);
+    };
+  }, [boxRef]);
+
+  const zoomBy = (factor: number) => {
+    const anchor = stored.follow && view.z > 1 ? (nowFrac - view.off) * view.z : 0.5;
+    const v = zoomView(view, factor, view.z > 1 ? anchor : replay ? nowFrac : 0.85, maxZ);
+    setView(v);
+  };
+
+  const visible = spikes.filter((s) => s.at >= win.from && s.at <= win.to);
   const groups = groupSpikes(visible, x, plotW);
 
   return (
@@ -121,13 +260,23 @@ export function Seismograph() {
       data-tour="timeline"
     >
       <header className="flex items-center justify-between gap-3 border-b border-ice-scratch px-4 py-2">
-        <div>
-          <h2 className="display text-[19px] font-bold">Goal timeline</h2>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 className="display text-[19px] font-bold">Goal timeline</h2>
+            <span className="text-[12px] font-semibold text-blue-line">
+              {replay ? "Replay" : "Live"} {timeLabel(now)}
+            </span>
+          </div>
           <p className="mt-0.5 text-[12px] text-ink-soft">Odds moved by goals, fading over time.</p>
         </div>
-        <span className="shrink-0 text-[12px] font-semibold text-blue-line">
-          {replay ? "Replay" : "Live"} {timeLabel(now)}
-        </span>
+        {maxZ > 1 && (
+          <TimelineZoom
+            zoomed={view.z > 1}
+            atMax={view.z >= maxZ}
+            onZoom={zoomBy}
+            onReset={() => setStored({ view: WHOLE, follow: true })}
+          />
+        )}
       </header>
       <div className="flex flex-col items-stretch sm:flex-row">
         {replay && player && (
@@ -167,15 +316,16 @@ export function Seismograph() {
         <div className="relative min-w-0 flex-1">
           <div
             ref={boxRef}
-            className={replay ? "cursor-ew-resize" : undefined}
-            onPointerDown={(e) => {
-              if (!replay) return;
-              (e.target as Element).setPointerCapture?.(e.pointerId);
-              seek(e.clientX);
-            }}
-            onPointerMove={(e) => {
-              if (replay && e.buttons === 1) seek(e.clientX);
-            }}
+            className={
+              replay
+                ? "cursor-ew-resize"
+                : view.z > 1
+                  ? "cursor-grab active:cursor-grabbing"
+                  : undefined
+            }
+            // Sideways drags and pinches belong to the timeline; an upward
+            // swipe still scrolls the page.
+            style={{ touchAction: "pan-y" }}
             role={replay ? "slider" : undefined}
             aria-label={replay ? "Replay position" : undefined}
             aria-valuemin={replay ? 0 : undefined}
@@ -185,8 +335,10 @@ export function Seismograph() {
             tabIndex={replay ? 0 : undefined}
             onKeyDown={(e) => {
               if (!replay || !player) return;
-              if (e.key === "ArrowRight") player.seek(replayT + 5 * 60_000);
-              if (e.key === "ArrowLeft") player.seek(replayT - 5 * 60_000);
+              // Steps shrink as the view zooms in, down to one minute.
+              const stepMs = Math.max(60_000, (5 * 60_000) / Math.round(view.z));
+              if (e.key === "ArrowRight") player.seek(replayT + stepMs);
+              if (e.key === "ArrowLeft") player.seek(replayT - stepMs);
             }}
           >
             <svg width={plotW} height={HEIGHT} className="block" aria-hidden>
@@ -217,7 +369,7 @@ export function Seismograph() {
               {path && (
                 <>
                   <path
-                    d={`${path} L${x(now).toFixed(1)},${baseY} L0,${baseY} Z`}
+                    d={`${path} L${x(Math.min(now, trace.at(-1)?.t ?? now)).toFixed(1)},${baseY} L${x(trace[0]?.t ?? win.from).toFixed(1)},${baseY} Z`}
                     fill="var(--ink)"
                     opacity={0.045}
                   />
@@ -322,5 +474,76 @@ export function Seismograph() {
         </div>
       </div>
     </section>
+  );
+}
+
+const icon = {
+  width: 18,
+  height: 18,
+  viewBox: "0 0 20 20",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+};
+
+/** Zoom buttons for the timeline, matching the map's. */
+function TimelineZoom({
+  zoomed,
+  atMax,
+  onZoom,
+  onReset,
+}: {
+  zoomed: boolean;
+  atMax: boolean;
+  onZoom: (factor: number) => void;
+  onReset: () => void;
+}) {
+  const button =
+    "flex h-10 w-10 items-center justify-center bg-surface text-ink hover:bg-ice-land disabled:text-ink-soft disabled:opacity-50 sm:h-9 sm:w-9";
+  return (
+    <div className="flex shrink-0 gap-2">
+      {zoomed && (
+        <button
+          type="button"
+          onClick={onReset}
+          aria-label="Show the whole timeline"
+          title="Show the whole timeline"
+          className={`${button} rounded-[var(--radius)] border border-ice-scratch`}
+        >
+          <svg {...icon}>
+            <path d="M4 10a6 6 0 1 0 2-4.5M4 3v3.5h3.5" />
+          </svg>
+        </button>
+      )}
+      <div className="flex overflow-hidden rounded-[var(--radius)] border border-ice-scratch">
+        <button
+          type="button"
+          onClick={() => onZoom(1 / 2)}
+          disabled={!zoomed}
+          aria-label="Zoom out of the timeline"
+          title="Zoom out (or pinch, or hold Ctrl or ⌘ and scroll)"
+          className={`${button} border-r border-ice-scratch`}
+        >
+          <svg {...icon}>
+            <path d="M5 10h10" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          onClick={() => onZoom(2)}
+          disabled={atMax}
+          aria-label="Zoom in on the timeline"
+          title="Zoom in (or pinch, or hold Ctrl or ⌘ and scroll)"
+          className={button}
+        >
+          <svg {...icon}>
+            <path d="M5 10h10M10 5v10" />
+          </svg>
+        </button>
+      </div>
+    </div>
   );
 }

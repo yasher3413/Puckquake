@@ -1,4 +1,16 @@
-import { energyTrace, groupSpikes, KERNEL_MS, nightWindow } from "./trace";
+import {
+  clampView,
+  energyTrace,
+  followNow,
+  groupSpikes,
+  KERNEL_MS,
+  maxZoom,
+  nightWindow,
+  panView,
+  tickStep,
+  WHOLE,
+  zoomView,
+} from "./trace";
 
 it("draws nothing after now and peaks at a tremor", () => {
   const spikes = [{ id: 1, at: 1000_000, magnitude: 4, shift: 0.05 }];
@@ -30,4 +42,44 @@ it("keeps edge markers inside the chart and merges a narrow final bin", () => {
   expect(groups).toHaveLength(1);
   expect(groups[0]!.spikes.map((s) => s.id)).toEqual([1, 2, 3]);
   expect(groups[0]!.x).toBe(18);
+});
+
+describe("timeline zoom", () => {
+  const MAX = 12;
+
+  it("keeps the anchor still while zooming and stays inside the window", () => {
+    const v = zoomView(WHOLE, 4, 0.25, MAX);
+    expect(v.z).toBe(4);
+    // The point a quarter across the whole window is still a quarter across.
+    expect(v.off + 0.25 / v.z).toBeCloseTo(0.25);
+    const edge = zoomView(WHOLE, 4, 1, MAX);
+    expect(edge.off).toBeCloseTo(0.75);
+    expect(zoomView(edge, 1 / 10, 0.5, MAX)).toEqual(WHOLE);
+    expect(zoomView(WHOLE, 100, 0.5, MAX).z).toBe(MAX);
+  });
+
+  it("pans by pixels and stops at the ends", () => {
+    const v = { z: 2, off: 0.25 };
+    expect(panView(v, 100, 1000, MAX).off).toBeCloseTo(0.3);
+    expect(panView(v, -5000, 1000, MAX).off).toBe(0);
+    expect(panView(v, 5000, 1000, MAX).off).toBe(0.5);
+    expect(panView(WHOLE, 300, 1000, MAX)).toEqual(WHOLE);
+  });
+
+  it("follows now only when it leaves the view", () => {
+    const v = { z: 4, off: 0.5 };
+    expect(followNow(v, 0.6, MAX)).toBe(v);
+    expect(followNow(v, 0.74, MAX).off).toBeCloseTo(0.74 - 0.75 / 4);
+    expect(followNow(v, 1, MAX).off).toBe(0.75);
+    expect(followNow(WHOLE, 0.99, MAX)).toBe(WHOLE);
+  });
+
+  it("caps zoom near 20 minutes across and picks readable gridlines", () => {
+    expect(maxZoom(5 * 3600_000)).toBe(15);
+    expect(maxZoom(10 * 60_000)).toBe(1);
+    expect(clampView({ z: 50, off: 2 }, 6)).toEqual({ z: 6, off: 1 - 1 / 6 });
+    // 1000 px across 3 hours: 15 minutes is 83 px, 10 is 56.
+    expect(tickStep(1000 / (3 * 3600_000))).toBe(15 * 60_000);
+    expect(tickStep(1000 / (20 * 60_000))).toBe(5 * 60_000);
+  });
 });

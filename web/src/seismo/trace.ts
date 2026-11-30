@@ -62,3 +62,54 @@ export function groupSpikes(
   }
   return groups;
 }
+
+/**
+ * A zoomed view of the timeline: `z` is the zoom factor (1 shows the whole
+ * window) and `off` is where the view starts, as a fraction of the window.
+ */
+export interface View {
+  z: number;
+  off: number;
+}
+
+export const WHOLE: View = { z: 1, off: 0 };
+
+/** The deepest zoom for a window: about 20 minutes across, at most 24x. */
+export function maxZoom(spanMs: number): number {
+  return Math.min(24, Math.max(1, spanMs / (20 * 60_000)));
+}
+
+export function clampView(v: View, maxZ: number): View {
+  const z = Math.min(maxZ, Math.max(1, v.z));
+  return { z, off: Math.min(1 - 1 / z, Math.max(0, v.off)) };
+}
+
+/** Zoom by `factor`, keeping the point at `anchor` (0 to 1 across the view) still. */
+export function zoomView(v: View, factor: number, anchor: number, maxZ: number): View {
+  const at = v.off + anchor / v.z;
+  const z = Math.min(maxZ, Math.max(1, v.z * factor));
+  return clampView({ z, off: at - anchor / z }, maxZ);
+}
+
+/** Move the view by `dx` pixels of a plot `width` pixels wide (positive moves later). */
+export function panView(v: View, dx: number, width: number, maxZ: number): View {
+  return clampView({ z: v.z, off: v.off + dx / Math.max(1, width) / v.z }, maxZ);
+}
+
+/** Keep `now` (a fraction of the window) in view: once it nears the right
+ * edge, the view moves so it sits three quarters across. */
+export function followNow(v: View, now: number, maxZ: number): View {
+  if (v.z <= 1) return v;
+  const right = v.off + 0.95 / v.z;
+  if (now >= v.off && now <= right) return v;
+  return clampView({ z: v.z, off: now - 0.75 / v.z }, maxZ);
+}
+
+/** Gridline spacing in ms: the finest of 5, 10, 15, 30, and 60 minutes, then
+ * whole hours, that leaves at least `minPx` between lines. */
+export function tickStep(pxPerMs: number, minPx = 64): number {
+  for (const m of [5, 10, 15, 30, 60, 120, 180]) {
+    if (m * 60_000 * pxPerMs >= minPx) return m * 60_000;
+  }
+  return 360 * 60_000;
+}
