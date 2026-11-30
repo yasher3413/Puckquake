@@ -259,7 +259,7 @@ export function Seismograph() {
       className="border-t border-ice-scratch bg-surface"
       data-tour="timeline"
     >
-      <header className="flex items-center justify-between gap-3 border-b border-ice-scratch px-4 py-2">
+      <header className="flex items-center justify-between gap-3 border-b border-ice-scratch px-4 py-2 md:px-6">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-3">
             <h2 className="display text-[19px] font-bold">Goal timeline</h2>
