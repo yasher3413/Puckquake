@@ -146,27 +146,32 @@ export default function HomePage() {
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="relative h-[38vh] min-h-[260px] lg:h-auto lg:min-h-0 lg:flex-1">
-          <ConnectionNote />
-          {failed && !loaded ? (
-            <div role="alert" className="mx-auto max-w-md p-6">
-              <h2 className="display text-[30px] font-bold">The league could not load</h2>
-              <p className="mt-3 text-[14px] text-ink-soft">
-                Try reconnecting to get the map and current game updates.
-              </p>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="mt-4 min-h-[44px] rounded-[var(--radius)] bg-ink px-4 font-semibold text-ice"
-              >
-                Retry connection
-              </button>
-            </div>
-          ) : loaded ? (
-            <MapView />
-          ) : (
-            <PageLoading label="Loading the league" />
-          )}
+        {/* On wide screens the timeline sits under the map only, and the side
+            panel runs the full height beside both. */}
+        <div className="flex min-w-0 flex-col lg:min-h-0 lg:flex-1">
+          <div className="relative h-[38vh] min-h-[260px] lg:h-auto lg:min-h-0 lg:flex-1">
+            <ConnectionNote />
+            {failed && !loaded ? (
+              <div role="alert" className="mx-auto max-w-md p-6">
+                <h2 className="display text-[30px] font-bold">The league could not load</h2>
+                <p className="mt-3 text-[14px] text-ink-soft">
+                  Try reconnecting to get the map and current game updates.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="mt-4 min-h-[44px] rounded-[var(--radius)] bg-ink px-4 font-semibold text-ice"
+                >
+                  Retry connection
+                </button>
+              </div>
+            ) : loaded ? (
+              <MapView />
+            ) : (
+              <PageLoading label="Loading the league" />
+            )}
+          </div>
+          {wide && <Seismograph />}
         </div>
         {wide ? (
           <aside
@@ -188,7 +193,6 @@ export default function HomePage() {
           <Seismograph />
         )}
       </div>
-      {wide && <Seismograph />}
       {!wide && (
         <section className="border-t border-ice-scratch pb-4">
           {loaded && (

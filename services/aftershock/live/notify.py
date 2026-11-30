@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 import structlog
@@ -17,6 +18,37 @@ from aftershock.db.session import session_scope
 
 log = structlog.get_logger(__name__)
 DISCORD_MIN_MAGNITUDE = 6.0
+# Browsers hand out push endpoints on their vendor's push service only:
+# Chrome, Edge, and Opera (FCM), Firefox (Mozilla), Safari (Apple), and
+# Windows (WNS). Anything else is refused, so a made-up endpoint cannot make
+# the worker post to an arbitrary address.
+PUSH_HOSTS = (
+    "fcm.googleapis.com",
+    "android.googleapis.com",
+    "push.services.mozilla.com",
+    "push.apple.com",
+    "notify.windows.com",
+)
+# A push service that stops answering must not hold a worker thread: the
+# live engine runs in the same thread pool.
+PUSH_TIMEOUT_S = 10
+
+
+def push_endpoint_ok(endpoint: str) -> bool:
+    """True for an https endpoint on a known browser push service."""
+    try:
+        url = urlsplit(endpoint)
+        port = url.port
+    except ValueError:
+        return False
+    host = (url.hostname or "").lower()
+    return (
+        url.scheme == "https"
+        and port in (None, 443)
+        and not url.username
+        and not url.password
+        and any(host == h or host.endswith("." + h) for h in PUSH_HOSTS)
+    )
 
 
 def tremor_text(t: S.Tremor, team: str | None = None) -> tuple[str, str]:
@@ -37,6 +69,8 @@ def tremor_text(t: S.Tremor, team: str | None = None) -> tuple[str, str]:
 def _send_push(sub: PushSubscription, payload: str, settings: Settings) -> int | None:
     from pywebpush import WebPushException, webpush
 
+    if not push_endpoint_ok(sub.endpoint):
+        return 410  # dropped like an expired subscription
     try:
         webpush(
             subscription_info={"endpoint": sub.endpoint, "keys": sub.keys},
@@ -44,10 +78,13 @@ def _send_push(sub: PushSubscription, payload: str, settings: Settings) -> int |
             vapid_private_key=settings.vapid_private_key,
             vapid_claims={"sub": settings.vapid_subject},
             ttl=3600,
+            timeout=PUSH_TIMEOUT_S,
         )
         return None
     except WebPushException as exc:
         return exc.response.status_code if exc.response is not None else -1
+    except Exception:  # timeouts and connection errors: try again next goal
+        return -1
 
 
 async def push_tremor(t: S.Tremor, settings: Settings) -> int:

@@ -443,18 +443,18 @@ class AdminStatusResponse(StatusResponse):
 
 
 class PushKeys(Model):
-    p256dh: str
-    auth: str
+    p256dh: str = Field(max_length=256)
+    auth: str = Field(max_length=256)
 
 
 class PushSubscriptionIn(Model):
-    endpoint: str
+    endpoint: str = Field(max_length=2048)
     keys: PushKeys
 
 
 class PushSubscribeRequest(Model):
     subscription: PushSubscriptionIn
-    team: str
+    team: str = Field(max_length=3)
     min_magnitude: float = Field(ge=0, le=10)
 
 

@@ -567,13 +567,25 @@ async def push_key(st: State) -> dict[str, str | None]:
 
 
 @router.post("/push/subscribe", status_code=204)
-async def push_subscribe(body: S.PushSubscribeRequest, session: Db, st: State) -> Response:
+async def push_subscribe(
+    body: S.PushSubscribeRequest, session: Db, st: State, request: Request
+) -> Response:
     from sqlalchemy.dialects.postgresql import insert
 
+    from aftershock.api import scenarios as SC
     from aftershock.db.models import PushSubscription, Team
+    from aftershock.live.notify import push_endpoint_ok
 
     if not st.settings.vapid_public_key:
         raise HTTPException(404, "Push notifications are not configured on this server.")
+    if not push_endpoint_ok(body.subscription.endpoint):
+        raise HTTPException(422, "That is not a browser push address.")
+    key = f"aftershock:push-subs:{SC.client_ip(request)}"
+    count = await st.redis.incr(key)
+    if count == 1:
+        await st.redis.expire(key, SC.RATE_WINDOW_S)
+    if count > SC.RATE_LIMIT:
+        raise HTTPException(429, "Too many alert changes; try again in a few minutes.")
     if await session.get(Team, body.team.upper()) is None:
         raise HTTPException(422, f"No team {body.team}")
     stmt = insert(PushSubscription).values(

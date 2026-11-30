@@ -280,6 +280,16 @@ page (a hint says how to zoom), and on touch one finger scrolls the page
 until the map is zoomed in. The projection itself is scaled, so team circles
 keep their size and crowded areas like New York spread apart.
 
+**Timeline zoom.** The goal timeline sits under the map only, with the side
+panel running full height beside both. It zooms like the map: ctrl or cmd and
+scroll (or a trackpad pinch) at the pointer, two fingers on a touch screen,
+and the -, +, and reset buttons in its header, down to about 20 minutes
+across. Gridlines get finer as it zooms (as close as 5 minutes). A sideways
+scroll or one-finger drag pans a zoomed live night; on a replay a drag still
+seeks, and a tap seeks on touch. While the current moment is in view the view
+follows it, so a playing replay or a live night never runs off the edge.
+Plain scrolling and upward swipes stay with the page.
+
 **Roster Lab** (`/roster-lab`, 2026-10-28; a trade machine since
 2026-10-31). A tab beside the What-If Lab, which stays about game results.
 Two team cards side by side (stacked on phones) with a swap mark between

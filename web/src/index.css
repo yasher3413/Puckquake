@@ -147,8 +147,11 @@ select {
     min-height: 0;
   }
 
+  /* The rail spans the map and the timeline; its own size never stretches
+     them, and a long list scrolls inside it. */
   .night-rail {
-    max-height: clamp(420px, calc(100dvh - 330px), 720px);
+    max-height: none;
+    contain: size;
   }
 }
 
