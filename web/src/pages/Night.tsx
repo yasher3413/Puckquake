@@ -253,14 +253,14 @@ function NightReplay({ date }: { date: string }) {
         aria-label="Night replay"
         className="night-stage grid lg:grid-cols-[minmax(0,1fr)_360px]"
       >
-        <div className="night-map relative min-w-0 flex-1">
+        <div className="night-map relative min-w-0 flex-1 lg:col-start-1 lg:row-start-1">
           {loaded && status === "ready" ? <MapView /> : <PageLoading label="Loading the night" />}
         </div>
-        <div className="night-transport order-1 min-w-0 lg:order-2 lg:col-span-2">
+        <div className="night-transport order-1 min-w-0 lg:col-start-1 lg:row-start-2">
           {bundle && <ReplayActions bundle={bundle} />}
           <Seismograph />
         </div>
-        <aside className="night-rail order-2 min-w-0 lg:order-1 border-t border-ice-scratch lg:w-[360px] lg:border-t-0 lg:border-l">
+        <aside className="night-rail order-2 min-w-0 border-t border-ice-scratch lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:w-[360px] lg:border-t-0 lg:border-l">
           <SidePanels label="Games" sticky>
             <TonightPanel />
             <TremorFeed />
