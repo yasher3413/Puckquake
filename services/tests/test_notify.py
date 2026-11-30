@@ -88,3 +88,49 @@ async def test_push_targets_team_and_threshold_and_drops_dead_endpoints(
     async with session_scope(db_engine) as s:
         assert await s.get(PushSubscription, "https://p/gone") is None
         assert await s.get(PushSubscription, "https://p/tor") is not None
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "ok"),
+    [
+        ("https://fcm.googleapis.com/fcm/send/abc", True),
+        ("https://updates.push.services.mozilla.com/wpush/v2/abc", True),
+        ("https://web.push.apple.com/QGx", True),
+        ("https://wns2-by3p.notify.windows.com/w/?token=abc", True),
+        ("http://fcm.googleapis.com/fcm/send/abc", False),
+        ("https://fcm.googleapis.com:8443/fcm/send/abc", False),
+        ("https://user@fcm.googleapis.com/fcm/send/abc", False),
+        ("https://fcm.googleapis.com.evil.example/x", False),
+        ("https://evilfcm.googleapis.com.example/x", False),
+        ("https://169.254.169.254/opc/v2/instance", False),
+        ("https://localhost/x", False),
+        ("not a url", False),
+        ("https://[::1/x", False),
+    ],
+)
+def test_push_endpoint_ok_accepts_only_browser_push_services(endpoint: str, ok: bool) -> None:
+    assert notify.push_endpoint_ok(endpoint) is ok
+
+
+def test_send_push_drops_unknown_endpoints_and_sets_a_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import pywebpush
+
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(pywebpush, "webpush", lambda **kw: calls.append(kw))
+    s = Settings(vapid_private_key="x")
+    bad = PushSubscription(endpoint="https://p/x", keys={}, team="MTL", min_magnitude=0)
+    assert notify._send_push(bad, "{}", s) == 410
+    good = PushSubscription(
+        endpoint="https://fcm.googleapis.com/fcm/send/abc", keys={}, team="MTL", min_magnitude=0
+    )
+    assert notify._send_push(good, "{}", s) is None
+    assert len(calls) == 1
+    assert calls[0]["timeout"] == notify.PUSH_TIMEOUT_S
+
+    def hang(**kw: Any) -> None:
+        raise TimeoutError
+
+    monkeypatch.setattr(pywebpush, "webpush", hang)
+    assert notify._send_push(good, "{}", s) == -1
