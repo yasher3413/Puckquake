@@ -7,6 +7,7 @@ import { SPEEDS } from "../live/timeline";
 import {
   clampView,
   energyTrace,
+  FOLLOW_EDGE,
   followNow,
   groupSpikes,
   maxZoom,
@@ -88,8 +89,10 @@ export function Seismograph() {
     from: full.from + view.off * span,
     to: full.from + (view.off + 1 / view.z) * span,
   };
+  // Follow again only once now is back inside the part of the view
+  // followNow leaves alone, so panning up to now never snaps the view.
   const setView = (v: View) =>
-    setStored({ view: v, follow: nowFrac >= v.off && nowFrac <= v.off + 1 / v.z });
+    setStored({ view: v, follow: nowFrac >= v.off && nowFrac <= v.off + FOLLOW_EDGE / v.z });
 
   const spikes: Spike[] = useMemo(
     () =>
@@ -133,6 +136,9 @@ export function Seismograph() {
     if (i % labelEvery) return;
     const start = x(t) + 4;
     const fits = start + LABEL_W <= plotW - 4;
+    // Pinning a label to the right edge reads well on the still, whole
+    // night, but while panning it would stick and then jump.
+    if (!fits && view.z > 1) return;
     const left = fits ? start : plotW - 4 - LABEL_W;
     if (left < prevEnd + 8) return;
     labels.set(t, fits ? { x: start, anchor: "start" } : { x: plotW - 4, anchor: "end" });
@@ -147,14 +153,23 @@ export function Seismograph() {
     player.seek(win.from + frac * (win.to - win.from) - replayStart);
   };
 
-  // Gestures read the latest render through a ref, so the listeners attach once.
+  // Gestures read the latest render through a ref, so the listeners attach
+  // once. A trackpad sends several wheel events per frame, before React
+  // renders, so each gesture also writes its view straight into the ref;
+  // otherwise every event in a burst would start from the same stale view.
   const live = useRef({ view, maxZ, plotW, replay, seek, setView });
   useLayoutEffect(() => {
     live.current = { view, maxZ, plotW, replay, seek, setView };
   });
+  const areaRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = boxRef.current;
-    if (!el) return;
+    const area = areaRef.current;
+    if (!el || !area) return;
+    const apply = (v: View) => {
+      live.current.view = v;
+      live.current.setView(v);
+    };
     const frac = (clientX: number) => {
       const r = el.getBoundingClientRect();
       return Math.min(1, Math.max(0, (clientX - r.left) / Math.max(1, r.width)));
@@ -162,15 +177,22 @@ export function Seismograph() {
     // Ctrl or cmd + scroll (and a trackpad pinch, which arrives the same way)
     // zooms at the pointer; a sideways scroll pans once zoomed in. Plain
     // scrolling is left to the page.
+    // A sideways swipe over the timeline is always kept from the browser, so
+    // it never turns into a back or forward swipe.
     const onWheel = (e: WheelEvent) => {
       const c = live.current;
+      // Firefox reports a mouse wheel in lines, not pixels.
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? c.plotW : 1;
+      const dx = e.deltaX * unit;
+      const dy = e.deltaY * unit;
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        const d = Math.max(-60, Math.min(60, e.deltaY));
-        c.setView(zoomView(c.view, Math.exp(-d * 0.01), frac(e.clientX), c.maxZ));
-      } else if (c.view.z > 1 && (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey)) {
+        const d = Math.max(-60, Math.min(60, dy));
+        apply(zoomView(c.view, Math.exp(-d * 0.01), frac(e.clientX), c.maxZ));
+      } else if (Math.abs(dx) > Math.abs(dy) || e.shiftKey) {
         e.preventDefault();
-        c.setView(panView(c.view, e.shiftKey ? e.deltaY : e.deltaX, c.plotW, c.maxZ));
+        // Shift + wheel arrives as deltaY in some browsers and deltaX in others.
+        if (c.view.z > 1) apply(panView(c.view, dx || dy, c.plotW, c.maxZ));
       }
     };
     // A mouse seeks on press and while dragging. On a touch screen one finger
@@ -202,7 +224,7 @@ export function Seismograph() {
         if (pinch && pinch.d > 8 && d > 8) {
           let v = zoomView(c.view, d / pinch.d, frac(mid), c.maxZ);
           v = panView(v, pinch.mid - mid, c.plotW, c.maxZ);
-          c.setView(v);
+          apply(v);
         }
         pinch = { mid, d };
         pinched = true;
@@ -214,7 +236,7 @@ export function Seismograph() {
       if (c.replay) {
         if (e.pointerType === "mouse" || moved > 4) c.seek(e.clientX);
       } else if (c.view.z > 1 && moved > 4) {
-        c.setView(panView(c.view, prev - e.clientX, c.plotW, c.maxZ));
+        apply(panView(c.view, prev - e.clientX, c.plotW, c.maxZ));
       }
     };
     const onUp = (e: PointerEvent) => {
@@ -230,13 +252,13 @@ export function Seismograph() {
       pts.delete(e.pointerId);
       pinch = null;
     };
-    el.addEventListener("wheel", onWheel, { passive: false });
+    area.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerup", onUp);
     el.addEventListener("pointercancel", onUp);
     return () => {
-      el.removeEventListener("wheel", onWheel);
+      area.removeEventListener("wheel", onWheel);
       el.removeEventListener("pointerdown", onDown);
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);
@@ -313,7 +335,7 @@ export function Seismograph() {
           </div>
         )}
         {/* The slider and the tremor buttons are siblings: a control may not nest another. */}
-        <div className="relative min-w-0 flex-1">
+        <div ref={areaRef} className="relative min-w-0 flex-1">
           <div
             ref={boxRef}
             className={

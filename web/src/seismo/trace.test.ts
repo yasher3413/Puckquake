@@ -33,7 +33,10 @@ it("groups crowded goals into distinct markers without losing a goal", () => {
   const spikes = [0, 10, 70, 100].map((at, i) => ({ id: i + 1, at, magnitude: i, shift: 0.01 }));
   const groups = groupSpikes(spikes, (at) => at, 120);
   expect(groups.map((g) => g.spikes.map((s) => s.id))).toEqual([[1, 2], [3], [4]]);
-  expect(groups.map((g) => g.x)).toEqual([18, 54, 90]);
+  expect(groups.map((g) => g.x)).toEqual([12, 70, 100]);
+  // Panning moves every marker by the same amount.
+  const panned = groupSpikes(spikes, (at) => at + 7, 120);
+  expect(panned.map((g) => g.x)).toEqual([12, 77, 107]);
 });
 
 it("keeps edge markers inside the chart and merges a narrow final bin", () => {
@@ -41,7 +44,7 @@ it("keeps edge markers inside the chart and merges a narrow final bin", () => {
   const groups = groupSpikes(spikes, (at) => at, 40);
   expect(groups).toHaveLength(1);
   expect(groups[0]!.spikes.map((s) => s.id)).toEqual([1, 2, 3]);
-  expect(groups[0]!.x).toBe(18);
+  expect(groups[0]!.x).toBe(12);
 });
 
 describe("timeline zoom", () => {

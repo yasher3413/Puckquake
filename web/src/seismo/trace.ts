@@ -45,7 +45,9 @@ export function nightWindow(starts: number[], now: number): { from: number; to: 
   return { from: first - 15 * 60_000, to: Math.max(last, now + 5 * 60_000) };
 }
 
-/** Keep nearby goals in one reachable marker instead of overlapping hit areas. */
+/** Keep nearby goals in one reachable marker instead of overlapping hit
+ * areas. A marker sits on its first goal, so it moves with the plot when the
+ * view pans rather than snapping between fixed slots. */
 export function groupSpikes(
   spikes: Spike[],
   position: (at: number) => number,
@@ -54,8 +56,7 @@ export function groupSpikes(
   const groups: { x: number; spikes: Spike[] }[] = [];
   if (width < 24) return groups;
   for (const spike of [...spikes].sort((a, b) => a.at - b.at)) {
-    const anchor = Math.floor(position(spike.at) / 36) * 36 + 18;
-    const x = Math.max(12, Math.min(width - 12, anchor));
+    const x = Math.max(12, Math.min(width - 12, position(spike.at)));
     const previous = groups.at(-1);
     if (previous && x - previous.x < 28) previous.spikes.push(spike);
     else groups.push({ x, spikes: [spike] });
@@ -96,11 +97,14 @@ export function panView(v: View, dx: number, width: number, maxZ: number): View 
   return clampView({ z: v.z, off: v.off + dx / Math.max(1, width) / v.z }, maxZ);
 }
 
+/** How far across the view `now` may get before the view moves on. */
+export const FOLLOW_EDGE = 0.95;
+
 /** Keep `now` (a fraction of the window) in view: once it nears the right
  * edge, the view moves so it sits three quarters across. */
 export function followNow(v: View, now: number, maxZ: number): View {
   if (v.z <= 1) return v;
-  const right = v.off + 0.95 / v.z;
+  const right = v.off + FOLLOW_EDGE / v.z;
   if (now >= v.off && now <= right) return v;
   return clampView({ z: v.z, off: now - 0.75 / v.z }, maxZ);
 }
