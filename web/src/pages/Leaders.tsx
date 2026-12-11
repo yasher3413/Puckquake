@@ -34,7 +34,7 @@ const TABS: { id: Tab; label: string; blurb: string }[] = [
     id: "goalie",
     label: "Goalies",
     blurb:
-      "PPA allowed: how much the goals scored on a goalie cost his team. Closer to zero is better.",
+      "PPA allowed: the playoff odds his team lost to goals scored on him. It counts goals, not saves, so starters who play the most rank highest. It is not a list of the best goalies.",
   },
   {
     id: "team_chaos",
