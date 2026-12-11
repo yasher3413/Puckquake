@@ -102,7 +102,12 @@ function Table({
                       />
                     )}
                     <TeamLogo team={r.team} size={24} />
-                    <span className="display text-[17px] font-bold sm:hidden">{r.team}</span>
+                    <span className="flex flex-col leading-tight sm:hidden">
+                      <span className="display text-[17px] font-bold">{r.team}</span>
+                      <span className="text-[12px] text-ink-soft tabular-nums">
+                        {r.w}-{r.l}-{r.otl}
+                      </span>
+                    </span>
                     <span className="hidden whitespace-nowrap sm:inline">
                       {NAMES[r.team] ?? r.team}
                     </span>
