@@ -329,6 +329,12 @@ built from the recording:
   - The api took "current odds" from the highest sim run id; a recompute
     adds runs dated to past nights with new ids, so team pages showed
     weeks-old odds while one ran. Now the latest `as_of`.
+  - Scoring changes the league makes after a game (assists added the next
+    day) were never applied; `jobs/scoring.py` refetches finished games
+    and updates goal credits (nightly for 7 nights; 64 goals fixed this
+    season). Three goals had no tremor (two overtime winners the feed
+    posted after the last poll); the nightly refresh now runs before the
+    catch-up, and repair-tremors also recomputes nights with such goals.
   - OpenAI credits are exhausted (429 since late November), so every
     recap since Nov 5 is the template. The template now reads like a
     game story; all template recaps were rewritten with it.
