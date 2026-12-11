@@ -252,71 +252,170 @@ def validate(obj: Any, data: dict[str, Any]) -> list[str]:
 # Writers
 
 
+# Club nicknames that are more than one word; every other club's nickname
+# is the last word of its name.
+_TWO_WORD = ("Red Wings", "Maple Leafs", "Blue Jackets", "Golden Knights")
+_WORDS = (
+    "no",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+)
+_PERIODS = {1: "first period", 2: "second period", 3: "third period", 4: "overtime"}
+
+
+def _nick(team: str) -> str:
+    for n in _TWO_WORD:
+        if team.endswith(n):
+            return n
+    return team.rsplit(" ", 1)[-1]
+
+
+def _when(t: dict[str, Any]) -> str:
+    period = _PERIODS.get(t["period"], "overtime")
+    if period == "overtime":
+        return f"{t['time_in_period']} into overtime"
+    return f"{t['time_in_period']} into the {period}"
+
+
+def _result_for(team: str, games: list[dict[str, Any]]) -> tuple[bool, str, str] | None:
+    """(won, '6-3', ' overtime') for a team's game, winner's score first."""
+    for g in games:
+        if g["home_score"] is None or team not in (g["home"], g["away"]):
+            continue
+        us, them = (
+            (g["home_score"], g["away_score"])
+            if team == g["home"]
+            else (g["away_score"], g["home_score"])
+        )
+        how = {"OT": " overtime", "SO": " shootout"}.get(g["ended_in"], "")
+        return us > them, f"{max(us, them)}-{min(us, them)}", how
+    return None
+
+
 def template_recap(data: dict[str, Any]) -> dict[str, Any]:
-    """Deterministic recap built only from the data."""
+    """Deterministic recap built only from the data, written the way a wire
+    story would put it: the night's biggest goal first, then who rose and
+    fell in the race, then the scores and what is next."""
     night = datetime.fromisoformat(data["date"]).strftime("%B %-d")
     tremors = data["top_tremors"]
+    games = [g for g in data["games"] if g["home_score"] is not None]
     parts: list[str] = []
-    games = data["games"]
-    if games:
-        results = "; ".join(
-            f"{g['away']} {g['away_score']}, {g['home']} {g['home_score']}"
-            + ("" if g["ended_in"] == "REG" else f" ({g['ended_in']})")
-            for g in games
-            if g["home_score"] is not None
-        )
-        parts.append(f"Final scores on {night}: {results}.")
+    headline = f"The {night} tremor report"
     if tremors:
         t = tremors[0]
-        parts.append(
-            f"The biggest tremor was {t['scorer'] or 'a goal'} for the {t['team']} against the "
-            f"{t['opponent']} in period {t['period']} at {t['time_in_period']}, magnitude "
-            f"{t['magnitude']}. It moved the {t['team']} playoff odds by "
-            f"{t['scoring_team_change_pp']} percentage points."
+        who = t["scorer"] or "A goal"
+        res = _result_for(t["team"], games)
+        team, opp = _nick(t["team"]), _nick(t["opponent"])
+        lead = (
+            f"{who} scored the night's biggest goal {_when(t)} for the {t['team']}, a "
+            f"magnitude {t['magnitude']} tremor that moved their playoff odds "
+            f"{abs(t['scoring_team_change_pp'])} percentage points"
         )
-        if t["biggest_other_mover"]:
-            parts.append(
-                f"The ripple hit the {t['biggest_other_mover']} hardest, a change of "
-                f"{t['biggest_other_mover_change_pp']} percentage points."
+        if res:
+            lead += (
+                f" in a {res[1]}{res[2]} win over the {t['opponent']}."
+                if res[0]
+                else f", though the {opp} went on to win {res[1]}{(' in' + res[2]) * bool(res[2])}."
             )
-        for extra in tremors[1:4]:
+        else:
+            lead += "."
+        parts.append(lead)
+        if t["biggest_other_mover"] and t["biggest_other_mover_change_pp"]:
+            d = t["biggest_other_mover_change_pp"]
             parts.append(
-                f"{extra['scorer'] or 'A goal'} ({extra['team']}) registered magnitude "
-                f"{extra['magnitude']}, worth {extra['scoring_team_change_pp']} pp to the "
-                f"{extra['team']}."
+                f"Nobody else felt it more than the {_nick(t['biggest_other_mover'])}, whose "
+                f"odds {'rose' if d > 0 else 'dropped'} {abs(d)} points."
             )
-    if data["biggest_movers"]:
-        m = data["biggest_movers"]
+        if res and res[0]:
+            headline = f"{who} lifts the {team} past the {opp}"
+        elif t["scorer"]:
+            headline = f"{who} shakes the race in {team}-{opp}"
+        extras = [x for x in tremors[1:4] if x["scorer"]]
+        if extras:
+            named = [
+                f"{x['scorer']} for the {_nick(x['team'])} (magnitude {x['magnitude']})"
+                for x in extras
+            ]
+            listing = named[0] if len(named) == 1 else ", ".join(named[:-1]) + f", and {named[-1]}"
+            parts.append(f"The next biggest came from {listing}.")
+    movers = data["biggest_movers"]
+    up = [m for m in movers if m["change_pp"] > 0]
+    down = [m for m in movers if m["change_pp"] < 0]
+    if up:
+        m = up[0]
+        line = (
+            f"The night's big winner in the race was the {m['team']}, up {m['change_pp']} "
+            f"points to {m['playoff_odds_now_pct']}% to make the playoffs"
+        )
+        if down:
+            d = down[0]
+            line += (
+                f", while the {d['team']} slid {abs(d['change_pp'])} points to "
+                f"{d['playoff_odds_now_pct']}%"
+            )
+        parts.append(line + ".")
+        rest = [m for m in movers if m not in (up[0], *(down[:1]))][:2]
+        if rest:
+            parts.append(
+                "Also on the move: "
+                + " and ".join(
+                    f"the {_nick(m['team'])} ({'up' if m['change_pp'] > 0 else 'down'} "
+                    f"{abs(m['change_pp'])})"
+                    for m in rest
+                )
+                + "."
+            )
+    elif down:
+        d = down[0]
         parts.append(
-            "Across the whole night, the biggest movers were "
-            + "; ".join(
-                f"the {x['team']} ({x['change_pp']} pp, now {x['playoff_odds_now_pct']}%)"
-                for x in m[:4]
-            )
-            + "."
+            f"The biggest fall in the race belonged to the {d['team']}, down "
+            f"{abs(d['change_pp'])} points to {d['playoff_odds_now_pct']}%."
         )
     if data["top_ppa"]:
         parts.append(
-            f"{data['top_ppa']['player']} led the night in Playoff Probability Added with "
-            f"{data['top_ppa']['ppa_pp']} pp."
+            f"{data['top_ppa']['player']} led all scorers with {data['top_ppa']['ppa_pp']} "
+            "percentage points of Playoff Probability Added."
         )
+    if games:
+
+        def score_line(g: dict[str, Any]) -> str:
+            home_won = g["home_score"] > g["away_score"]
+            w, wl = (g["home"], g["home_score"]) if home_won else (g["away"], g["away_score"])
+            loser, ll = (g["away"], g["away_score"]) if home_won else (g["home"], g["home_score"])
+            extra = "" if g["ended_in"] == "REG" else f" ({g['ended_in']})"
+            return f"{_nick(w)} {wl}, {_nick(loser)} {ll}{extra}"
+
+        parts.append(f"Final scores: {'; '.join(score_line(g) for g in games)}.")
+    n_games = len(games)
+    count = _WORDS[n_games] if n_games < len(_WORDS) else str(n_games)
+    parts.append(
+        f"In all, {data['tremor_count']} goal{'' if data['tremor_count'] == 1 else 's'} "
+        f"across {count} game{'' if n_games == 1 else 's'} moved the standings."
+    )
     if data["tomorrow_highest_stakes"]:
         g = data["tomorrow_highest_stakes"]
-        parts.append(f"Tomorrow's highest-stakes game is the {g['away']} at the {g['home']}.")
-    parts.append(
-        f"In all, {data['tremor_count']} goals shook the standings tonight. Early in a season "
-        "each one moves the odds only a little, and the tremors grow as the race tightens "
-        "toward April, when a single goal can swing a playoff spot."
-    )
+        parts.append(
+            f"Next up, the most is riding on the {g['away']} at the {g['home']}: no game on "
+            "tomorrow's schedule can move more playoff odds."
+        )
     body = " ".join(parts)
     words = body.split()
     if len(words) > MAX_WORDS:
         body = " ".join(words[:MAX_WORDS]).rstrip(",;") + "."
-    headline = (
-        f"{tremors[0]['scorer']} and the {tremors[0]['team']} shake the standings"
-        if tremors and tremors[0]["scorer"]
-        else f"The {night} tremor report"
-    )
     keys = []
     if tremors:
         keys.append(f"Magnitude {tremors[0]['magnitude']}: the night's biggest tremor")
