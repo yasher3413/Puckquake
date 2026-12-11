@@ -1,3 +1,4 @@
+import { BetaTag } from "./BetaTag";
 import { useEffect, useId, useRef, useState } from "react";
 import { NavLink, Outlet, Link, ScrollRestoration, useLocation } from "react-router";
 import { useLive } from "../live/store";
@@ -12,7 +13,7 @@ const NAV = [
   { to: "/leaders", label: "Leaders" },
   { to: "/standings", label: "Standings" },
   { to: "/what-if", label: "What if" },
-  { to: "/roster-lab", label: "Roster Lab" },
+  { to: "/roster-lab", label: "Roster Lab", beta: true },
   { to: "/method", label: "How it works" },
 ];
 
@@ -116,6 +117,7 @@ function MainNav() {
             }
           >
             {n.label}
+            {"beta" in n && n.beta && <BetaTag />}
           </NavLink>
         ))}
       </nav>
@@ -139,6 +141,7 @@ function MainNav() {
                 }
               >
                 {n.label}
+                {"beta" in n && n.beta && <BetaTag />}
               </NavLink>
             </li>
           ))}

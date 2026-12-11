@@ -13,7 +13,7 @@ const EXPLORE = [
   { to: "/leaders", label: "Leaders" },
   { to: "/standings", label: "Standings" },
   { to: "/what-if", label: "What if" },
-  { to: "/roster-lab", label: "Roster Lab" },
+  { to: "/roster-lab", label: "Roster Lab (beta)" },
 ];
 
 const ABOUT = [

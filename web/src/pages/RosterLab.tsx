@@ -10,6 +10,7 @@ import type {
 } from "../api/types.gen";
 import { Headshot } from "../components/Headshot";
 import { TeamLogo } from "../components/TeamLogo";
+import { BetaTag } from "../components/BetaTag";
 import { ShareMenu } from "../components/ShareMenu";
 import { pct, pp } from "../lib/format";
 import { useDocumentMeta } from "../lib/meta";
@@ -269,7 +270,10 @@ export default function RosterLabPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6 md:py-10">
-      <h1 className="display text-[38px] font-extrabold leading-none sm:text-[60px]">Roster Lab</h1>
+      <h1 className="display text-[38px] font-extrabold leading-none sm:text-[60px]">
+        Roster Lab
+        <BetaTag className="ml-3 align-[0.6em] text-[13px]" />
+      </h1>
       <p className="mt-2 max-w-[62ch] text-[14px] text-ink-soft">
         Build a trade between two teams, or take a player out for a few weeks, then see how the rest
         of the season changes. Each run plays the season 10,000 times before and after.{" "}
