@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import base64
 import json
-from datetime import UTC, date, datetime
+from collections.abc import Sequence
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import Select, and_, desc, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -160,6 +162,33 @@ async def tremor_page(
     return S.TremorPage(items=await tremors_out(session, rows), next_cursor=nxt)
 
 
+EASTERN = ZoneInfo("America/New_York")
+RECOMPUTED_AFTER = timedelta(hours=6)
+
+
+def _night(t: datetime) -> date:
+    """The hockey night a moment belongs to (Eastern, 6 a.m. rollover)."""
+    return (t.astimezone(EASTERN) - timedelta(hours=6)).date()
+
+
+def prefer_recomputed(rows: Sequence[Any]) -> list[Any]:
+    """Odds history rows (id, as_of, created_at, trigger, odds), keeping only
+    the recomputed runs on a night that was recomputed. A recompute
+    (precompute, repair-tremors) writes a night's runs again, dated to that
+    night but created later; the live runs it replaced would otherwise
+    interleave with them on the chart."""
+    redone = {
+        _night(as_of)
+        for _, as_of, created, _, _ in rows
+        if as_of is not None and created - as_of > RECOMPUTED_AFTER
+    }
+    return [
+        r
+        for r in rows
+        if r[1] is None or _night(r[1]) not in redone or r[2] - r[1] > RECOMPUTED_AFTER
+    ]
+
+
 async def latest_run(session: AsyncSession, season: int) -> SimRun | None:
     """The run for the latest moment. Not the highest id: recomputing a past
     night (precompute, repair-tremors) adds runs dated back to that night."""
@@ -198,7 +227,7 @@ async def team_page(session: AsyncSession, abbrev: str, season: int) -> S.TeamRe
         .order_by(SimRun.as_of, SimRun.id)
     )
     history: dict[str, list[S.OddsPoint]] = {m: [] for m in ("p_playoffs", "p_division", "p_cup")}
-    for rid, as_of, created, trig, o in (await session.execute(hist_q)).all():
+    for rid, as_of, created, trig, o in prefer_recomputed((await session.execute(hist_q)).all()):
         for m in history:
             history[m].append(
                 S.OddsPoint(t=as_of or created, sim_run_id=rid, trigger=trig, value=getattr(o, m))
