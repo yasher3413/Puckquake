@@ -251,6 +251,33 @@ async def team_page(session: AsyncSession, abbrev: str, season: int) -> S.TeamRe
             )
         )
 
+    recent_q = (
+        select(Game)
+        .where(
+            Game.season == season,
+            Game.game_type == 2,
+            Game.state.in_(("FINAL", "OFF")),
+            Game.home_score.is_not(None),
+            or_(Game.home == abbrev, Game.away == abbrev),
+        )
+        .order_by(desc(Game.start_utc))
+        .limit(10)
+    )
+    recent = []
+    for g in (await session.execute(recent_q)).scalars():
+        home = g.home == abbrev
+        recent.append(
+            S.RecentGame(
+                game_id=g.id,
+                start_utc=g.start_utc,
+                opponent=g.away if home else g.home,
+                home=home,
+                goals_for=(g.home_score if home else g.away_score) or 0,
+                goals_against=(g.away_score if home else g.home_score) or 0,
+                ended_in=g.last_period_type or "REG",
+            )
+        )
+
     base = select(Tremor).where(Tremor.season == season, Tremor.overturned.is_(False))
     delta_expr = Tremor.deltas[abbrev]["d_playoffs"].as_float()
     tremors_for = list(
@@ -292,6 +319,7 @@ async def team_page(session: AsyncSession, abbrev: str, season: int) -> S.TeamRe
         seed_dist=seed_dist,
         rooting=rooting,
         remaining=remaining,
+        recent=recent,
         tremors_for=await tremors_out(session, tremors_for),
         tremors_against=await tremors_out(session, tremors_against),
         players=players,

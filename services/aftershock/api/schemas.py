@@ -232,6 +232,18 @@ class ScheduleGame(Model):
     p_points: Prob
 
 
+class RecentGame(Model):
+    """A finished game from one team's side."""
+
+    game_id: int
+    start_utc: datetime
+    opponent: str
+    home: bool
+    goals_for: int
+    goals_against: int
+    ended_in: str  # REG, OT, or SO
+
+
 class TeamPlayerPpa(Model):
     player: PlayerRef
     goals: int
@@ -300,6 +312,7 @@ class TeamResponse(Model):
     seed_dist: dict[str, Prob]
     rooting: list[RootingLine]
     remaining: list[ScheduleGame]
+    recent: list[RecentGame] = []
     tremors_for: list[Tremor]
     tremors_against: list[Tremor]
     players: list[TeamPlayerPpa]

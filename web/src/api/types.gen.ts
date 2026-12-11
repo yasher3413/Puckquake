@@ -737,6 +737,7 @@ export interface TeamResponse {
   odds: TeamOdds | null;
   players: TeamPlayerPpa[];
   points_hist: HistBin[];
+  recent: RecentGame[];
   remaining: ScheduleGame[];
   rooting: RootingLine[];
   seed_dist: {
@@ -783,6 +784,21 @@ export interface TeamPlayerPpa {
 export interface HistBin {
   p: number;
   x: number;
+}
+/**
+ * A finished game from one team's side.
+ *
+ * This interface was referenced by `Schema`'s JSON-Schema
+ * via the `definition` "RecentGame".
+ */
+export interface RecentGame {
+  ended_in: string;
+  game_id: number;
+  goals_against: number;
+  goals_for: number;
+  home: boolean;
+  opponent: string;
+  start_utc: string;
 }
 /**
  * This interface was referenced by `Schema`'s JSON-Schema

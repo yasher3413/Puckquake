@@ -1,6 +1,6 @@
 import { Link, useParams } from "react-router";
 import { useStateQuery, useTeam, isNotFound } from "../api/client";
-import type { RootingLine, StandingsRow } from "../api/types.gen";
+import type { RecentGame, RootingLine, StandingsRow } from "../api/types.gen";
 import { Bars } from "../charts/Bars";
 import { SeasonSeismogram, TeamRing, type Spike } from "../charts/TeamBoard";
 import { useWidth } from "../charts/useWidth";
@@ -67,6 +67,58 @@ function playoffLine(row: StandingsRow, all: StandingsRow[]): string | null {
   return gap > 0
     ? `${pts} behind ${other.team} for the last wild card.${hand}`
     : `Level on points with ${other.team} for the last wild card.${hand}`;
+}
+
+/** The last ten finals, newest first, with the record over them. */
+function Recent({ games }: { games: RecentGame[] }) {
+  const result = (g: RecentGame) =>
+    g.goals_for > g.goals_against ? "W" : g.ended_in === "REG" ? "L" : "OTL";
+  const tally = { W: 0, L: 0, OTL: 0 };
+  for (const g of games) tally[result(g)] += 1;
+  return (
+    <Section title="Recent results" id="recent-h">
+      <p className="-mt-2 mb-2 text-[13px] text-ink-soft">
+        <span className="tabular-nums">
+          {tally.W}-{tally.L}-{tally.OTL}
+        </span>{" "}
+        in the last {games.length}
+      </p>
+      <ul className="text-[14px]">
+        {games.map((g) => {
+          const r = result(g);
+          return (
+            <li key={g.game_id} className="border-t border-ice-scratch">
+              <Link
+                to={`/game/${g.game_id}`}
+                className="grid min-h-[34px] grid-cols-[2.6rem_1fr_auto] items-center hover:underline"
+              >
+                <span
+                  className={`display text-[17px] font-bold ${r === "W" ? "text-blue-line" : r === "L" ? "text-goal" : "text-ink-soft"}`}
+                >
+                  {r}
+                </span>
+                <span>
+                  {g.home ? "vs" : "at"} {g.opponent}{" "}
+                  <span className="text-ink-soft">
+                    {new Date(g.start_utc).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </span>
+                </span>
+                <span className="tabular-nums">
+                  {g.goals_for}-{g.goals_against}
+                  {g.ended_in !== "REG" && (
+                    <span className="ml-1 text-[12px] text-ink-soft">{g.ended_in}</span>
+                  )}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
 }
 
 function Section({
@@ -350,53 +402,56 @@ export default function TeamPage() {
           </div>
 
           <div className="grid gap-x-10 md:grid-cols-2">
-            <Section title="Coming up" id="sched-h">
-              <table className="w-full text-[14px]">
-                <thead className="text-left text-[12px] text-ink-soft">
-                  <tr>
-                    <th className="font-normal">Game</th>
-                    <th className="text-right font-normal">Win</th>
-                    <th className="w-24 font-normal">
-                      <span className="sr-only">Difficulty</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.remaining.slice(0, 12).map((g, i) => (
-                    <tr
-                      key={g.game_id}
-                      className={`border-t border-ice-scratch ${schedFold.item(i)}`}
-                    >
-                      <td className="py-1.5">
-                        <Link to={`/game/${g.game_id}`} className="hover:underline">
-                          {g.home ? "vs" : "at"} {g.opponent}
-                        </Link>{" "}
-                        <span className="text-ink-soft">
-                          {new Date(g.start_utc).toLocaleDateString(undefined, {
-                            month: "short",
-                            day: "numeric",
-                          })}
-                        </span>
-                      </td>
-                      <td className="text-right tabular-nums">{pct(g.p_win, 0)}</td>
-                      <td className="pl-3">
-                        <div
-                          className="h-1.5 rounded-full bg-ice-scratch"
-                          role="img"
-                          aria-label={`Win probability ${pct(g.p_win)}`}
-                        >
-                          <div
-                            className="h-full rounded-full bg-ink"
-                            style={{ width: `${g.p_win * 100}%` }}
-                          />
-                        </div>
-                      </td>
+            <div>
+              {(data.recent ?? []).length > 0 && <Recent games={data.recent} />}
+              <Section title="Coming up" id="sched-h">
+                <table className="w-full text-[14px]">
+                  <thead className="text-left text-[12px] text-ink-soft">
+                    <tr>
+                      <th className="font-normal">Game</th>
+                      <th className="text-right font-normal">Win</th>
+                      <th className="w-24 font-normal">
+                        <span className="sr-only">Difficulty</span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              {schedFold.more(Math.min(data.remaining.length, 12), "games")}
-            </Section>
+                  </thead>
+                  <tbody>
+                    {data.remaining.slice(0, 12).map((g, i) => (
+                      <tr
+                        key={g.game_id}
+                        className={`border-t border-ice-scratch ${schedFold.item(i)}`}
+                      >
+                        <td className="py-1.5">
+                          <Link to={`/game/${g.game_id}`} className="hover:underline">
+                            {g.home ? "vs" : "at"} {g.opponent}
+                          </Link>{" "}
+                          <span className="text-ink-soft">
+                            {new Date(g.start_utc).toLocaleDateString(undefined, {
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </span>
+                        </td>
+                        <td className="text-right tabular-nums">{pct(g.p_win, 0)}</td>
+                        <td className="pl-3">
+                          <div
+                            className="h-1.5 rounded-full bg-ice-scratch"
+                            role="img"
+                            aria-label={`Win probability ${pct(g.p_win)}`}
+                          >
+                            <div
+                              className="h-full rounded-full bg-ink"
+                              style={{ width: `${g.p_win * 100}%` }}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {schedFold.more(Math.min(data.remaining.length, 12), "games")}
+              </Section>
+            </div>
             <Section title="Playoff Probability Added" id="ppa-h">
               <table className="w-full text-[14px]">
                 <thead className="text-left text-[12px] text-ink-soft">
