@@ -457,7 +457,16 @@ export default function TeamPage() {
               <thead className="text-left text-[12px] text-ink-soft">
                 <tr>
                   <th className="font-normal">Player</th>
-                  <th className="text-right font-normal">Goals</th>
+                  <th className="text-right font-normal">
+                    <abbr title="Goals" className="no-underline">
+                      G
+                    </abbr>
+                  </th>
+                  <th className="text-right font-normal">
+                    <abbr title="Assists" className="no-underline">
+                      A
+                    </abbr>
+                  </th>
                   <th className="text-right font-normal">PPA</th>
                   <th className="text-right font-normal">Assist PPA</th>
                 </tr>
@@ -484,6 +493,7 @@ export default function TeamPage() {
                       </Link>
                     </td>
                     <td className="text-right tabular-nums">{p.goals}</td>
+                    <td className="text-right tabular-nums">{p.assists}</td>
                     <td className="text-right tabular-nums">{pp(p.ppa)}</td>
                     <td className="text-right tabular-nums text-ink-soft">{pp(p.assist_ppa)}</td>
                   </tr>
