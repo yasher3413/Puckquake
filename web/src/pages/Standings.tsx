@@ -63,6 +63,11 @@ function Table({
             <th className={`${COL} sm:table-cell`}>L</th>
             <th className={`${COL} sm:table-cell`}>OTL</th>
             <th className="w-12 py-2 font-normal">Pts</th>
+            <th className={`${COL} lg:table-cell`}>
+              <abbr title="Points percentage" className="no-underline">
+                P%
+              </abbr>
+            </th>
             <th className={`${COL} lg:table-cell`}>Diff</th>
             <th className="w-20 py-2 font-normal md:w-44">Playoffs</th>
             <th className={`${COL} w-16 md:table-cell`}>Division</th>
@@ -108,7 +113,12 @@ function Table({
                 <td className={`${CELL} sm:table-cell`}>{r.l}</td>
                 <td className={`${CELL} sm:table-cell`}>{r.otl}</td>
                 <td className="py-2.5 font-semibold">{r.points}</td>
-                <td className={`${CELL} lg:table-cell`}>{diff > 0 ? `+${diff}` : diff}</td>
+                <td className={`${CELL} lg:table-cell`}>
+                  {r.gp > 0 ? r.points_pct.toFixed(3).replace(/^0/, "") : "-"}
+                </td>
+                <td className={`${CELL} lg:table-cell`}>
+                  {diff > 0 ? `+${diff}` : diff < 0 ? `−${-diff}` : "0"}
+                </td>
                 <td className="py-2.5">
                   <div className="flex items-center justify-end gap-3">
                     <div
