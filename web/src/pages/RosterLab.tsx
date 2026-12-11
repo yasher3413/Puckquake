@@ -15,6 +15,7 @@ import { pct, pp } from "../lib/format";
 import { useDocumentMeta } from "../lib/meta";
 import { seasonOf } from "../lib/season";
 import { useMedia } from "../lib/useMedia";
+import { useMyTeam } from "../lib/myTeam";
 import {
   WEEKS,
   encodeMoves,
@@ -86,6 +87,7 @@ export default function RosterLabPage() {
     "Trade players or take one out for a few weeks, and see how far each team's playoff and Stanley Cup odds move.",
   );
   const state = useStateQuery();
+  const myTeam = useMyTeam((st) => st.team);
   const teamsInfo = useMemo(
     () => Object.fromEntries((state.data?.teams ?? []).map((t) => [t.abbrev, t])),
     [state.data],
@@ -321,6 +323,9 @@ export default function RosterLabPage() {
           );
         })}
       </section>
+      {teams.length === 0 && !sharedId && allTeams.length > 0 && (
+        <TeamGrid teams={allTeams} myTeam={myTeam} onPick={(t) => setTeam(0, t)} />
+      )}
       <p className="mt-3 max-w-[72ch] text-[12px] text-ink-soft">
         Worth is a player&apos;s goal difference for his team over its remaining games. Players out
         of the lineup lately can&apos;t be moved: the forecast already plays without them.
@@ -897,5 +902,51 @@ function Results({
         </tbody>
       </table>
     </div>
+  );
+}
+
+const DIVISIONS = ["Atlantic", "Metropolitan", "Central", "Pacific"];
+
+/** Before a team is chosen: every club by division, one tap to start. */
+function TeamGrid({
+  teams,
+  myTeam,
+  onPick,
+}: {
+  teams: { abbrev: string; name: string; division: string }[];
+  myTeam: string | null;
+  onPick: (abbrev: string) => void;
+}) {
+  return (
+    <section aria-labelledby="pick-team-h" className="mt-6">
+      <h2 id="pick-team-h" className="text-[15px] font-semibold">
+        Or tap a team to start
+      </h2>
+      <div className="mt-3 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+        {DIVISIONS.map((d) => (
+          <div key={d}>
+            <h3 className="border-b border-ice-scratch pb-1 text-[13px] text-ink-soft">{d}</h3>
+            <ul className="mt-1 grid grid-cols-4 gap-1 lg:grid-cols-2">
+              {teams
+                .filter((t) => t.division === d)
+                .map((t) => (
+                  <li key={t.abbrev}>
+                    <button
+                      type="button"
+                      onClick={() => onPick(t.abbrev)}
+                      title={t.name}
+                      className={`flex min-h-[44px] w-full items-center gap-2 rounded-[var(--radius)] px-2 hover:bg-ice-land ${t.abbrev === myTeam ? "ring-1 ring-ink ring-inset" : ""}`}
+                    >
+                      <TeamLogo team={t.abbrev} size={24} />
+                      <span className="display text-[17px] font-bold">{t.abbrev}</span>
+                      <span className="sr-only">{t.name}</span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
