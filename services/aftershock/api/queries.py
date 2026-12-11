@@ -194,8 +194,8 @@ async def latest_run(session: AsyncSession, season: int) -> SimRun | None:
     night (precompute, repair-tremors) adds runs dated back to that night."""
     q = (
         select(SimRun)
-        .where(SimRun.season == season)
-        .order_by(SimRun.as_of.desc().nulls_last(), desc(SimRun.id))
+        .where(SimRun.season == season, SimRun.as_of.is_not(None))
+        .order_by(desc(SimRun.as_of), desc(SimRun.id))
         .limit(1)
     )
     return (await session.execute(q)).scalar_one_or_none()

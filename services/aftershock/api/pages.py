@@ -140,8 +140,9 @@ async def page_meta(
         odds = (
             await session.execute(
                 text(
-                    "SELECT o.p_playoffs FROM team_odds o JOIN sim_runs r ON r.id = o.sim_run_id "
-                    "WHERE o.team = :t ORDER BY r.as_of DESC NULLS LAST, r.id DESC LIMIT 1"
+                    "SELECT o.p_playoffs FROM team_odds o WHERE o.team = :t AND o.sim_run_id = "
+                    "(SELECT id FROM sim_runs WHERE as_of IS NOT NULL "
+                    "ORDER BY as_of DESC, id DESC LIMIT 1)"
                 ),
                 {"t": abbrev},
             )

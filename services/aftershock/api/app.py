@@ -180,7 +180,10 @@ async def health(st: State, session: Db) -> S.HealthResponse:
     h: dict[str, Any] = json.loads(raw) if raw else {}
     run = (
         await session.execute(
-            select(SimRun).order_by(SimRun.as_of.desc().nulls_last(), desc(SimRun.id)).limit(1)
+            select(SimRun)
+            .where(SimRun.as_of.is_not(None))
+            .order_by(desc(SimRun.as_of), desc(SimRun.id))
+            .limit(1)
         )
     ).scalar_one_or_none()
     last_poll = {
