@@ -100,6 +100,7 @@ export function TonightPanel() {
   const odds = useLive((s) => s.odds);
   const oddsDayStart = useLive((s) => s.oddsDayStart);
   const mode = useClock((s) => s.mode);
+  const replay = mode === "replay";
   const [, setTick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 30_000);
@@ -118,12 +119,12 @@ export function TonightPanel() {
     ? [
         {
           key: "live",
-          label: "Live",
+          label: replay ? "In progress" : "Live",
           games: list.filter((g) => LIVE.has(g.state)).sort(byStart),
         },
         {
           key: "later",
-          label: "Later tonight",
+          label: replay ? "Later" : "Later tonight",
           games: list.filter((g) => !LIVE.has(g.state) && !DONE.has(g.state)).sort(byStart),
         },
         {
@@ -198,7 +199,7 @@ export function TonightPanel() {
         <div key={grp.key} className="mt-3">
           {grp.label && (
             <h3 className="flex items-center gap-1.5 border-b border-ice-scratch pb-1 text-[13px] font-semibold text-ink-soft">
-              {grp.key === "live" && (
+              {grp.key === "live" && !replay && (
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-goal" aria-hidden />
               )}
               {grp.label}
@@ -241,7 +242,7 @@ export function TonightPanel() {
                       </div>
                       <div className="flex-1 text-right text-[12px] text-ink-soft">
                         {status(g)}
-                        {LIVE.has(g.state) && (
+                        {LIVE.has(g.state) && !replay && (
                           <span
                             className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-goal align-middle"
                             aria-hidden
