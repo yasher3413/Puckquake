@@ -93,6 +93,12 @@ export default function WhatIfPage() {
     staleTime: 300_000,
   });
   const state = useStateQuery();
+  // Games on now: the Lab treats them as undecided, so say they are live.
+  const liveNow = new Map(
+    (state.data?.live_games ?? [])
+      .filter((g) => g.state === "LIVE" || g.state === "CRIT")
+      .map((g) => [g.id, g]),
+  );
   const [params, setParams] = useSearchParams();
   const scenarioKey = params.get("s");
   const scenario = useMemo(() => decode(scenarioKey), [scenarioKey]);
@@ -509,6 +515,7 @@ export default function WhatIfPage() {
                   const hw = (g.probs?.[0] ?? 0) + (g.probs?.[1] ?? 0) + (g.probs?.[2] ?? 0);
                   const pHome = g.p_home_win ?? hw;
                   const fav = pHome >= 0.5 ? g.home : g.away;
+                  const live = liveNow.get(g.game_id);
                   return (
                     <li
                       key={g.game_id}
@@ -546,9 +553,19 @@ export default function WhatIfPage() {
                       <span
                         className={`text-right text-[13px] ${o ? "font-semibold text-blue-line" : "text-ink-soft"}`}
                       >
-                        {o
-                          ? HOW[o.slice(o.indexOf("_") + 1)]
-                          : `${fav} ${pct(Math.max(pHome, 1 - pHome), 0)} to win`}
+                        {o ? (
+                          HOW[o.slice(o.indexOf("_") + 1)]
+                        ) : live ? (
+                          <span className="font-semibold text-ink">
+                            <span
+                              className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-goal align-middle"
+                              aria-hidden
+                            />
+                            Live, {g.away} {live.away_score}-{live.home_score} {g.home}
+                          </span>
+                        ) : (
+                          `${fav} ${pct(Math.max(pHome, 1 - pHome), 0)} to win`
+                        )}
                       </span>
                       {o && (
                         <div className="col-span-4 mt-2 flex items-center justify-between gap-2 pb-2 text-[13px]">
