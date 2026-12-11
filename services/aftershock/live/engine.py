@@ -286,7 +286,7 @@ class SeasonEngine:
         for play in sorted(new_plays, key=lambda p: (p.sort_order, p.event_id)):
             if play.event_id in lg.applied:
                 continue
-            eff.merge(self._apply_play(lg, play, diff.meta))
+            eff.merge(self._apply_play(lg, play, diff.meta, game))
 
         if new_plays or diff.state_changed:
             state = lg.tracker.state
@@ -334,7 +334,7 @@ class SeasonEngine:
             so.away_goals += int(p.type == "goal")
         return so
 
-    def _apply_play(self, lg: LiveGame, play: Play, meta: GameMeta) -> Effects:
+    def _apply_play(self, lg: LiveGame, play: Play, meta: GameMeta, game: ParsedGame) -> Effects:
         eff = Effects()
         lg.applied.add(play.event_id)
         if play.period_type == "SO":
@@ -362,6 +362,9 @@ class SeasonEngine:
             lg.tracker.apply(play)
             if play.type == "period-end" and play.period_type != "SO":
                 eff.period_ends.append(lg.game_id)
+            return eff
+        if play.t_game_s < lg.tracker.state.t_game_s - 1:
+            eff.tremors.append(self._restore(lg, play, meta, game))
             return eff
         # A goal: isolate its effect at this moment of the game.
         pre = replace(
@@ -433,6 +436,23 @@ class SeasonEngine:
         )
         lg.tremors[play.event_id] = rec
         return rec
+
+    def _restore(self, lg: LiveGame, play: Play, meta: GameMeta, game: ParsedGame) -> TremorRecord:
+        """A goal that arrives after later plays, most often one the feed
+        dropped for a poll and then restored. Its own score fields are from
+        when it was scored, so applying it in turn would rewind the game to
+        that score. Replay every applied play in feed order instead, and
+        measure the goal at the current moment: the game as it stands with
+        the goal against the same game without it, as a reversal does."""
+        self._rebuild_tracker(lg, game)
+        post = copy.copy(lg.tracker.state)
+        home = play.owner_team_id == meta.home.id
+        pre = replace(
+            copy.copy(post),
+            home_score=post.home_score - int(home),
+            away_score=post.away_score - int(not home),
+        )
+        return self._tremor(lg, play, meta, pre, post, self._wp(lg, pre), self._wp(lg, post))
 
     def _reverse(self, lg: LiveGame, rec: TremorRecord) -> tuple[TremorRecord, TremorCalc]:
         """Undo a goal: odds move from the with-goal state back to without it."""

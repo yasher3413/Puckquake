@@ -290,3 +290,49 @@ def test_recorded_live_games_produce_one_tremor_per_goal(
         final["homeTeam"]["score"],
         final["awayTeam"]["score"],
     )
+
+
+def test_a_goal_the_feed_drops_and_restores_keeps_the_score_right(
+    fixture: Fixture, models: tuple[WinProbModel, XgModel]
+) -> None:
+    """The feed sometimes drops an early goal for a poll and then restores
+    it. The restored goal carries the score from when it was scored; the
+    engine must not rewind the game to that score (ANA-OTT, 2026-11-01:
+    the restore read as a 5-3 to 0-1 goal and the next goal as 0-1 to 6-3,
+    two of the season's biggest tremors)."""
+    raw = fixture("pbp_regulation_en")
+    game = ReplayGame(raw)
+    goals = [i for i, p in enumerate(game.plays) if p["typeDescKey"] == "goal"]
+    assert len(goals) >= 3
+    g1, g2, g3 = goals[:3]
+    engine = make_engine(raw, models)
+    engine.full_run("nightly")
+    tremors = []
+    late = game.at_index(g2 + 3)
+    tremors += engine.handle(late, parse_play_by_play(late)).tremors
+    # One poll without the first goal.
+    removed = copy.deepcopy(late)
+    first = removed["plays"].pop(g1)
+    side = (
+        "homeTeam" if first["details"]["eventOwnerTeamId"] == raw["homeTeam"]["id"] else "awayTeam"
+    )
+    removed[side]["score"] -= 1
+    eff = engine.handle(removed, parse_play_by_play(removed))
+    assert len(eff.reversals) == 1
+    # The goal comes back, then the game goes on to its third goal.
+    for idx in (g2 + 4, g3 + 2):
+        doc = game.at_index(idx)
+        tremors += engine.handle(doc, parse_play_by_play(doc)).tremors
+    for t in tremors:
+        side_key = "home" if t.team == t.home else "away"
+        other = "away" if side_key == "home" else "home"
+        assert t.score_after[side_key] == t.score_before[side_key] + 1, t
+        assert t.score_after[other] == t.score_before[other], t
+    restored = [t for t in tremors if t.event_id == first["eventId"]]
+    assert len(restored) == 2
+    state = engine.games[raw["id"]].tracker.state
+    final_doc = game.at_index(g3 + 2)
+    assert (state.home_score, state.away_score) == (
+        final_doc["homeTeam"]["score"],
+        final_doc["awayTeam"]["score"],
+    )
