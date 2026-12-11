@@ -769,7 +769,7 @@ function BracketView({ bracket }: { bracket: ReturnType<typeof projectBracket> }
           <div className="mt-2 grid gap-x-8 gap-y-4 md:grid-cols-3">
             {c.rounds.map((round, i) => (
               <div key={i}>
-                <h4 className="border-b border-ink pb-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-soft">
+                <h4 className="border-b border-ink pb-1 text-[13px] font-semibold text-ink-soft">
                   {ROUNDS[i]}
                 </h4>
                 <ul>

@@ -36,9 +36,7 @@ function Column({
 }) {
   return (
     <div className={className}>
-      <h2 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-soft">
-        {title}
-      </h2>
+      <h2 className="text-[13px] font-semibold text-ink-soft">{title}</h2>
       <ul className={`mt-3 space-y-1 text-[14px] ${listClassName}`}>{children}</ul>
     </div>
   );
@@ -171,9 +169,7 @@ export function Footer() {
           <div className="space-y-3 md:hidden">
             {DIVISIONS.map((d) => (
               <div key={d.name}>
-                <h2 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-soft">
-                  {d.name}
-                </h2>
+                <h2 className="display text-[18px] font-bold text-ink">{d.name}</h2>
                 <ul className="mt-1 grid grid-cols-8">
                   {d.teams.map(([abbrev, name]) => (
                     <li key={abbrev}>
