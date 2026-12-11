@@ -48,7 +48,7 @@ describe("TremorLine", () => {
       </MemoryRouter>,
     );
     expect(screen.queryByText(/ANA/)).toBeNull();
-    expect(screen.getByText("No team's odds moved by 0.1 pp")).toBeInTheDocument();
+    expect(screen.getByText("No team's odds moved as much as 0.1 pp")).toBeInTheDocument();
   });
 
   it("shows a tiny magnitude as <0.1 and says what the goal did to the game", () => {

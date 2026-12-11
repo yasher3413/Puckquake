@@ -85,7 +85,7 @@ export function TremorLine({
             </span>
           ))}
           {movers.length === 0 && (
-            <span className="text-ink-soft">No team's odds moved by 0.1 pp</span>
+            <span className="text-ink-soft">No team's odds moved as much as 0.1 pp</span>
           )}
         </div>
         {/* A goal between two near-locks barely touches the race but can
