@@ -3,7 +3,7 @@ import { useMyTeam } from "../lib/myTeam";
 import { TeamLogo } from "../components/TeamLogo";
 import { Link } from "react-router";
 import type { GameSummary } from "../api/types.gen";
-import { duration, liveClock, localTime, pct } from "../lib/format";
+import { arrow, direction, duration, liveClock, localTime, pct, pp } from "../lib/format";
 import { useClock, nowMs } from "../live/clock";
 import { useLive } from "../live/store";
 
@@ -47,12 +47,58 @@ function StakesMeter({ value, max }: { value: number | null | undefined; max: nu
   );
 }
 
+/** A finished game's line: each team's playoff odds now and how far they
+ * moved since the start of the day. The win bar of a final is always 100/0
+ * and tells a fan nothing; this is what the game did to the race. */
+function FinalOdds({
+  away,
+  home,
+  odds,
+  start,
+}: {
+  away: string;
+  home: string;
+  odds: Record<string, { p_playoffs: number }>;
+  start: Record<string, { p_playoffs: number }>;
+}) {
+  const side = (team: string, right: boolean) => {
+    const now = odds[team]?.p_playoffs;
+    if (now == null) return <span />;
+    const before = start[team]?.p_playoffs;
+    const d = before == null ? 0 : now - before;
+    const dir = direction(d);
+    return (
+      <span className={`whitespace-nowrap tabular-nums ${right ? "text-right" : ""}`}>
+        <span className="text-ink">
+          {team} {pct(now, 0)}
+        </span>{" "}
+        {dir !== "flat" && (
+          <span className={dir === "up" ? "text-blue-line" : "text-goal"}>
+            {arrow(d)} {pp(d)}
+          </span>
+        )}
+      </span>
+    );
+  };
+  return (
+    <div
+      className="mt-1.5 flex items-center justify-between gap-2 text-[12px] text-ink-soft"
+      aria-label="Playoff odds now and change today"
+    >
+      {side(away, false)}
+      {side(home, true)}
+    </div>
+  );
+}
+
 export function TonightPanel() {
   const games = useLive((s) => s.games);
   const myTeam = useMyTeam((s) => s.team);
   const tonight = useLive((s) => s.tonight);
   const got = useLive((s) => s.gameOfTheNight);
   const scenarios = useLive((s) => s.clinchScenarios);
+  const odds = useLive((s) => s.odds);
+  const oddsDayStart = useLive((s) => s.oddsDayStart);
   const mode = useClock((s) => s.mode);
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -64,9 +110,35 @@ export function TonightPanel() {
   const now = nowMs();
   const started = list.some((g) => !["FUT", "PRE"].includes(g.state));
   const firstStart = Math.min(...list.map((g) => Date.parse(g.start_utc)));
-  const sorted = started
-    ? [...list].sort((a, b) => Date.parse(a.start_utc) - Date.parse(b.start_utc))
-    : [...list].sort((a, b) => (b.stakes ?? 0) - (a.stakes ?? 0));
+  const byStart = (a: GameSummary, b: GameSummary) =>
+    Date.parse(a.start_utc) - Date.parse(b.start_utc);
+  // Live games lead, then what is still to come, then the night's finals,
+  // so a fan never scrolls past finished games to find the ones on now.
+  const groups: { key: string; label: string; games: GameSummary[] }[] = started
+    ? [
+        {
+          key: "live",
+          label: "Live",
+          games: list.filter((g) => LIVE.has(g.state)).sort(byStart),
+        },
+        {
+          key: "later",
+          label: "Later tonight",
+          games: list.filter((g) => !LIVE.has(g.state) && !DONE.has(g.state)).sort(byStart),
+        },
+        {
+          key: "final",
+          label: "Final",
+          games: list.filter((g) => DONE.has(g.state)).sort(byStart),
+        },
+      ].filter((grp) => grp.games.length > 0)
+    : [
+        {
+          key: "later",
+          label: "",
+          games: [...list].sort((a, b) => (b.stakes ?? 0) - (a.stakes ?? 0)),
+        },
+      ];
   const maxStakes = Math.max(0, ...list.map((g) => g.stakes ?? 0));
 
   return (
@@ -81,17 +153,7 @@ export function TonightPanel() {
               })
             : "Tonight"}
         </h2>
-        {!started && list.length > 0 && Number.isFinite(firstStart) && firstStart > now && (
-          <span className="text-[13px] text-ink-soft">
-            {firstStart - now < 90_000
-              ? "Puck drop any minute"
-              : `First puck drop in ${duration(firstStart - now)}`}
-          </span>
-        )}
-      </div>
-      <div className="mt-2 flex items-center justify-between gap-2 text-[12px] text-ink-soft">
-        <span>Game win chance</span>
-        <details className="relative text-right">
+        <details className="relative text-right text-[12px] text-ink-soft">
           <summary className="min-h-8 cursor-pointer py-1">Playoff stakes</summary>
           <p className="absolute right-0 z-20 mt-1 w-60 rounded-[var(--radius)] border border-ice-scratch bg-surface p-3 text-left text-ink shadow-[0_6px_24px_rgba(10,20,30,0.14)]">
             Taller bars mean this game has more potential to change playoff odds, relative to
@@ -102,6 +164,18 @@ export function TonightPanel() {
           </p>
         </details>
       </div>
+      {!started && list.length > 0 && (
+        <div className="mt-1 flex items-center justify-between gap-2 text-[12px] text-ink-soft">
+          <span>Win chance</span>
+          {Number.isFinite(firstStart) && firstStart > now && (
+            <span className="text-[13px]">
+              {firstStart - now < 90_000
+                ? "Puck drop any minute"
+                : `First puck drop in ${duration(firstStart - now)}`}
+            </span>
+          )}
+        </div>
+      )}
       {list.length === 0 && (
         <p className="mt-2 text-[13px] text-ink-soft">
           No games tonight.{" "}
@@ -120,73 +194,93 @@ export function TonightPanel() {
           ))}
         </ul>
       )}
-      <ul className="mt-2 divide-y divide-ice-scratch">
-        {sorted.map((g) => {
-          const p = homeWin(g);
-          const isGot = g.id === got;
-          return (
-            <li
-              key={g.id}
-              className={`py-3 ${isGot || g.home === myTeam || g.away === myTeam ? "-mx-4 bg-surface px-4" : ""}`}
-            >
-              <Link
-                to={`/game/${g.id}`}
-                className="block rounded-[var(--radius)] focus-visible:outline-offset-4"
-              >
-                {isGot && (
-                  <div className="mb-0.5 text-[12px] font-semibold text-blue-line">
-                    Game of the night
-                  </div>
-                )}
-                <div className="flex items-center gap-3">
-                  <div className="display flex w-[142px] items-center gap-1 text-[22px] font-bold leading-none">
-                    <TeamLogo team={g.away} size={22} />
-                    {g.away} <span className="text-[14px] font-semibold text-ink-soft">at</span>
-                    <TeamLogo team={g.home} size={22} />
-                    {g.home}
-                  </div>
-                  <div className="display w-10 text-center text-[20px] font-bold tabular-nums">
-                    {g.home_score != null && g.state !== "FUT" && g.state !== "PRE"
-                      ? `${g.away_score}-${g.home_score}`
-                      : ""}
-                  </div>
-                  <div className="flex-1 text-right text-[12px] text-ink-soft">
-                    {status(g)}
-                    {LIVE.has(g.state) && (
-                      <span
-                        className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-goal align-middle"
-                        aria-hidden
-                      />
+      {groups.map((grp) => (
+        <div key={grp.key} className="mt-3">
+          {grp.label && (
+            <h3 className="flex items-center gap-1.5 border-b border-ice-scratch pb-1 text-[13px] font-semibold text-ink-soft">
+              {grp.key === "live" && (
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-goal" aria-hidden />
+              )}
+              {grp.label}
+              <span className="font-normal tabular-nums">{grp.games.length}</span>
+              <span className="ml-auto font-normal">
+                {grp.key === "final" ? "Playoff odds, change today" : "Win chance"}
+              </span>
+            </h3>
+          )}
+          <ul className="divide-y divide-ice-scratch">
+            {grp.games.map((g) => {
+              const done = DONE.has(g.state);
+              const p = done ? null : homeWin(g);
+              const isGot = g.id === got;
+              return (
+                <li
+                  key={g.id}
+                  className={`py-3 ${isGot || g.home === myTeam || g.away === myTeam ? "-mx-4 bg-surface px-4" : ""}`}
+                >
+                  <Link
+                    to={`/game/${g.id}`}
+                    className="block rounded-[var(--radius)] focus-visible:outline-offset-4"
+                  >
+                    {isGot && (
+                      <div className="mb-0.5 text-[12px] font-semibold text-blue-line">
+                        Game of the night
+                      </div>
                     )}
-                  </div>
-                  <StakesMeter value={g.stakes} max={maxStakes} />
-                </div>
-                {p != null && (
-                  <div className="mt-2 flex items-center gap-2 text-[12px] text-ink-soft">
-                    <span className="w-[68px] whitespace-nowrap tabular-nums">
-                      {g.away} {pct(1 - p, 0)}
-                    </span>
-                    <div
-                      className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-ice-scratch"
-                      aria-label={`${g.home} win probability ${pct(p)}`}
-                      role="img"
-                    >
-                      <div
-                        className="h-full bg-ink-soft/40"
-                        style={{ width: `${(1 - p) * 100}%` }}
-                      />
-                      <div className="h-full bg-ink" style={{ width: `${p * 100}%` }} />
+                    <div className="flex items-center gap-3">
+                      <div className="display flex w-[142px] items-center gap-1 text-[22px] font-bold leading-none">
+                        <TeamLogo team={g.away} size={22} />
+                        {g.away} <span className="text-[14px] font-semibold text-ink-soft">at</span>
+                        <TeamLogo team={g.home} size={22} />
+                        {g.home}
+                      </div>
+                      <div className="display w-10 text-center text-[20px] font-bold tabular-nums">
+                        {g.home_score != null && g.state !== "FUT" && g.state !== "PRE"
+                          ? `${g.away_score}-${g.home_score}`
+                          : ""}
+                      </div>
+                      <div className="flex-1 text-right text-[12px] text-ink-soft">
+                        {status(g)}
+                        {LIVE.has(g.state) && (
+                          <span
+                            className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-goal align-middle"
+                            aria-hidden
+                          />
+                        )}
+                      </div>
+                      {!done && <StakesMeter value={g.stakes} max={maxStakes} />}
                     </div>
-                    <span className="w-[68px] whitespace-nowrap text-right tabular-nums">
-                      {g.home} {pct(p, 0)}
-                    </span>
-                  </div>
-                )}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+                    {p != null && (
+                      <div className="mt-2 flex items-center gap-2 text-[12px] text-ink-soft">
+                        <span className="w-[68px] whitespace-nowrap tabular-nums">
+                          {g.away} {pct(1 - p, 0)}
+                        </span>
+                        <div
+                          className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-ice-scratch"
+                          aria-label={`${g.home} win probability ${pct(p)}`}
+                          role="img"
+                        >
+                          <div
+                            className="h-full bg-ink-soft/40"
+                            style={{ width: `${(1 - p) * 100}%` }}
+                          />
+                          <div className="h-full bg-ink" style={{ width: `${p * 100}%` }} />
+                        </div>
+                        <span className="w-[68px] whitespace-nowrap text-right tabular-nums">
+                          {g.home} {pct(p, 0)}
+                        </span>
+                      </div>
+                    )}
+                    {done && (
+                      <FinalOdds away={g.away} home={g.home} odds={odds} start={oddsDayStart} />
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }
