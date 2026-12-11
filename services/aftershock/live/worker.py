@@ -690,18 +690,21 @@ class Worker:
         await self.refresh_schedule()
         await run_ratings(self.settings)
         await self.boot()
+        from aftershock.jobs.scoring import run_scoring_changes
+
+        try:
+            # The league's latest play-by-play for the last week: assists and
+            # scorers it changed after the final horn, and goals posted after
+            # the last poll (an overtime winner the feed had not shown yet),
+            # which the catch-up below then plays through the engine.
+            await run_scoring_changes(self.season, days=7)
+        except Exception as exc:
+            log.warning("worker.scoring_changes_failed", error=str(exc))
         try:
             await self.catch_up()
         except Exception as exc:
             log.exception("worker.catch_up_failed", error=str(exc))
         await self.reconcile(self.standings)
-        from aftershock.jobs.scoring import run_scoring_changes
-
-        try:
-            # Assists and scorer changes the league made after the final horn.
-            await run_scoring_changes(self.season, days=7)
-        except Exception as exc:
-            log.warning("worker.scoring_changes_failed", error=str(exc))
         from aftershock.jobs.onice import run_on_ice
 
         try:
@@ -980,6 +983,16 @@ class Worker:
     async def run(self) -> None:
         await self.acquire_leadership()
         await self.boot()
+        from aftershock.jobs.scoring import run_scoring_changes
+
+        try:
+            # The league's latest play-by-play for the last week: assists and
+            # scorers it changed after the final horn, and goals posted after
+            # the last poll (an overtime winner the feed had not shown yet),
+            # which the catch-up below then plays through the engine.
+            await run_scoring_changes(self.season, days=7)
+        except Exception as exc:
+            log.warning("worker.scoring_changes_failed", error=str(exc))
         try:
             await self.catch_up()
         except Exception as exc:

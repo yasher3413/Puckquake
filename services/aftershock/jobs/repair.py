@@ -15,7 +15,7 @@ from datetime import date
 from typing import Any
 
 import structlog
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from aftershock.db.models import Game, Recap, Tremor
 from aftershock.db.session import session_scope
@@ -57,16 +57,45 @@ async def bad_tremors(season: int) -> list[tuple[int, date]]:
     ]
 
 
+MISSING_SQL = """
+SELECT g.night_date FROM games g
+WHERE g.season = :s AND g.game_type IN (2, 3) AND g.state IN ('FINAL', 'OFF')
+  AND (SELECT count(*) FROM plays p WHERE p.game_id = g.id
+       AND p.type = 'goal' AND p.period_type <> 'SO')
+    > (SELECT count(*) FROM tremors t WHERE t.game_id = g.id
+       AND NOT t.overturned AND NOT t.shootout)
+"""
+
+
+async def nights_missing_goals(season: int) -> list[date]:
+    """Nights with a game whose play-by-play has goals that have no tremor,
+    such as an overtime winner the feed posted after the worker's last poll."""
+    async with session_scope() as s:
+        rows: list[date] = list((await s.execute(text(MISSING_SQL), {"s": season})).scalars())
+    return sorted(set(rows))
+
+
 async def repair_tremors(season: int, *, dry_run: bool = False) -> dict[str, Any]:
     from aftershock.jobs.precompute import SeasonPrecompute
     from aftershock.live.persist import refresh_ppa_view
     from aftershock.recap.generate import generate_recap
 
     bad = await bad_tremors(season)
-    nights = sorted({n for _, n in bad})
-    log.info("repair.found", season=season, tremors=len(bad), nights=[str(n) for n in nights])
+    missing = await nights_missing_goals(season)
+    nights = sorted({n for _, n in bad} | set(missing))
+    log.info(
+        "repair.found",
+        season=season,
+        tremors=len(bad),
+        missing_goal_nights=[str(n) for n in missing],
+        nights=[str(n) for n in nights],
+    )
     if dry_run or not nights:
-        return {"tremors": [t for t, _ in bad], "nights": [str(n) for n in nights]}
+        return {
+            "tremors": [t for t, _ in bad],
+            "missing_goal_nights": [str(n) for n in missing],
+            "nights": [str(n) for n in nights],
+        }
     stats = await SeasonPrecompute(season).run(only=set(nights), force=True)
     async with session_scope() as s:
         await refresh_ppa_view(s)
@@ -79,10 +108,12 @@ async def repair_tremors(season: int, *, dry_run: bool = False) -> dict[str, Any
         if night in with_recap:
             await generate_recap(night)
     left = await bad_tremors(season)
+    still_missing = await nights_missing_goals(season)
     log.info("repair.done", season=season, still_bad=len(left), **stats)
     return {
         "tremors": [t for t, _ in bad],
         "nights": [str(n) for n in nights],
         "recomputed": stats,
         "still_bad": [t for t, _ in left],
+        "still_missing": [str(n) for n in still_missing],
     }
