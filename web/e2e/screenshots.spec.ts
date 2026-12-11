@@ -60,7 +60,7 @@ for (const [name, path, size] of pages) {
     await page.goto(`${BASE}${path}`);
     await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
     if (name === "what-if")
-      await expect(page.getByText(/seasons in/)).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator("[data-sim-ready]")).toBeAttached({ timeout: 30_000 });
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: size.full ?? false });
   });

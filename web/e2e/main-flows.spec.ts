@@ -31,7 +31,7 @@ test("initial league failure offers a working retry", async ({ page }) => {
 
 test("scenario follows browser URL navigation and exposes the win type", async ({ page }) => {
   await page.goto("/what-if?s=2026020009.ar");
-  await expect(page.getByText(/seasons in \d+ ms/)).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("[data-sim-ready]")).toBeAttached({ timeout: 30000 });
   await page.evaluate(() => {
     history.pushState({}, "", "/what-if?s=2026020009.hr");
     dispatchEvent(new PopStateEvent("popstate"));

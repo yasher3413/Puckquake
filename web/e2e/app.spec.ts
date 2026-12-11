@@ -36,7 +36,7 @@ test("team page renders the rooting guide", async ({ page }) => {
 
 test("picking a team in the What-If Lab changes the odds", async ({ page }) => {
   await page.goto("/what-if");
-  await expect(page.getByText(/seasons in \d+ ms/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-sim-ready]")).toBeAttached({ timeout: 30_000 });
   const changes = page.locator("tbody td:nth-child(3)");
   // With no picks there is nothing to compare, so the change column waits.
   await expect(page.getByRole("columnheader", { name: "Change (pp)" })).toHaveCount(0);
@@ -150,7 +150,7 @@ test("night replay can skip quiet time and restart without leaving the page", as
 test("picking a team on a phone does not move the page", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/what-if");
-  await expect(page.getByText(/seasons in \d+ ms/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-sim-ready]")).toBeAttached({ timeout: 30_000 });
   const bar = page.locator(".sticky.top-0").first();
   const heights = new Set<number>();
   const track = async () => heights.add(Math.round((await bar.boundingBox())!.height));
@@ -169,7 +169,7 @@ test("picking a team on a phone does not move the page", async ({ page }) => {
 test("on a laptop the picks and the forecast scroll together", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/what-if");
-  await expect(page.getByText(/seasons in \d+ ms/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-sim-ready]")).toBeAttached({ timeout: 30_000 });
   const games = page.locator("#scenario-games");
   const forecast = page.locator("#scenario-results");
   await page.evaluate(() => window.scrollTo(0, 400));
@@ -187,7 +187,7 @@ test("on a phone the What-If Lab shows picks, forecast, and bracket one at a tim
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/what-if");
-  await expect(page.getByText(/seasons in \d+ ms/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-sim-ready]")).toBeAttached({ timeout: 30_000 });
   const views = page.getByRole("group", { name: "Show" });
   const games = page.locator("#scenario-games");
   const forecast = page.locator("#scenario-results");

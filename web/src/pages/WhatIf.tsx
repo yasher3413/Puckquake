@@ -311,17 +311,16 @@ export default function WhatIfPage() {
           <h1 className="display text-[38px] font-extrabold leading-none sm:text-[60px]">
             What-If Lab
           </h1>
-          <p className="mt-2 max-w-[58ch] text-[14px] text-ink-soft">
-            Pick winners. See what changes for your team. Each pick reruns the season with the same
-            random numbers, so you can compare the effect of your choices.{" "}
+          <p className="mt-2 max-w-[52ch] text-[15px] text-ink-soft">
+            Pick who wins the games ahead and see every team&apos;s playoff odds change.
+          </p>
+          <p className="mt-2 flex flex-wrap gap-x-5 text-[13px]">
             <Link to="/method#use-whatif" className="font-semibold text-blue-line hover:underline">
-              How to use it
+              How it works
             </Link>
-            . To change a roster instead, try a trade in the{" "}
             <Link to="/roster-lab" className="font-semibold text-blue-line hover:underline">
-              Roster Lab
+              Make a trade instead
             </Link>
-            .
           </p>
           {sharedMissing && (
             <p role="status" className="mt-2 text-[14px] font-semibold">
@@ -329,12 +328,12 @@ export default function WhatIfPage() {
             </p>
           )}
         </div>
-        <div className="text-right text-[13px] text-ink-soft" aria-live="polite">
-          {updating
-            ? "Updating your forecast"
-            : ms != null
-              ? `${N_SIMS.toLocaleString()} seasons in ${Math.round(ms)} ms`
-              : ""}
+        <div
+          className="text-right text-[13px] text-ink-soft"
+          aria-live="polite"
+          data-sim-ready={ms != null ? "" : undefined}
+        >
+          {updating ? "Updating your forecast" : ""}
           {sim.error && (
             <div role="alert" className="mt-2 text-ink">
               The simulation could not finish.{" "}
@@ -400,6 +399,7 @@ export default function WhatIfPage() {
           <button
             type="button"
             className="min-h-[44px] rounded-[var(--radius)] border border-ice-scratch px-3 py-2 font-semibold disabled:opacity-50"
+            title="Fill the undecided games your filters show with likely results"
             disabled={!games.some((g) => !scenario[g.game_id] && Date.parse(g.start_utc) >= now)}
             onClick={() => {
               if (!boot.data) return;
@@ -419,26 +419,24 @@ export default function WhatIfPage() {
         </div>
       </div>
 
-      <p className="mt-2 max-w-[62ch] text-[12px] text-ink-soft">
-        Randomize fills undecided upcoming games shown by your filters. Reset clears picks, not
-        filters.
-        {undo && (
+      {undo && (
+        <p className="mt-1 text-[12px]">
           <button
             type="button"
             onClick={() => setScenario(undo)}
-            className="ml-2 min-h-8 font-semibold text-blue-line underline"
+            className="min-h-8 font-semibold text-blue-line underline"
           >
             Undo last action
           </button>
-        )}
-      </p>
+        </p>
+      )}
       <div ref={barTop} aria-hidden />
       <div className="sticky top-0 z-20 mt-5 flex flex-wrap items-center justify-between gap-3 border-y-2 border-ink bg-surface px-4 py-3">
         <div className="min-w-0" aria-live="polite">
           <p className="truncate text-[14px] font-semibold">
             {pickCount
               ? `${pickCount} ${pickCount === 1 ? "pick" : "picks"} in your scenario`
-              : "No picks yet: current forecast"}
+              : "No picks yet"}
           </p>
           <p className="mt-1 truncate text-[13px] text-ink-soft">
             {updating
@@ -447,7 +445,7 @@ export default function WhatIfPage() {
                 ? `${focus.team}: ${pct(focus.p_playoffs)} playoffs (${pp(focus.change)} from your picks)`
                 : pickCount && movers[0]
                   ? `Largest change: ${movers[0].team} ${pp(movers[0].change)}`
-                  : "Choose a team below to start."}
+                  : "This is the current forecast."}
           </p>
         </div>
         {/* The buttons keep their own row on phones and stay put while the odds
@@ -491,8 +489,7 @@ export default function WhatIfPage() {
             <h2 className="display text-[30px] font-bold">Pick the results</h2>
           </div>
           <p className="mt-3 mb-5 text-[13px] text-ink-soft">
-            Choose a winner, then use the win-type menu. Clicking a chosen team cycles regulation,
-            overtime, shootout, and clear.
+            Tap a team to pick it. Tap again for an overtime or shootout win.
           </p>
           {Object.keys(byDay).length === 0 && (
             <div className="border-y border-ice-scratch py-6">
@@ -637,7 +634,7 @@ export default function WhatIfPage() {
           <p className="mt-3 text-[13px] text-ink-soft">
             {pickCount > 0
               ? "Change compares your picks with the current forecast, in percentage points. Small differences are estimates, not guarantees."
-              : "The current forecast for every team. Pick a result to see how it would change."}
+              : `The current forecast for every team${ms != null ? `, from ${N_SIMS.toLocaleString()} simulated seasons` : ""}.`}
           </p>
           {/* Stays in place (dimmed) while the season reruns, so the table below does not jump. */}
           {pickCount > 0 && (
