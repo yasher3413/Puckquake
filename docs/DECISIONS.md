@@ -645,3 +645,32 @@ Each entry: date, decision, alternatives considered, reason.
   in those models too, so "under 1 point for every swap" was too strict. The
   owner's worry was a depth trade swinging a team 20 points; the largest is
   under 4.
+
+
+## 2026-12-11: A goal the feed restores is measured at the current moment
+
+- **Decision:** a goal that reaches the engine after later plays (most often
+  one the feed dropped for a poll and restored) rebuilds the game from every
+  applied play in feed order and is measured as the game now stands with
+  the goal against the same game without it, as a reversal is
+  (`SeasonEngine._restore`).
+- **Alternatives:** measure it at the moment it was scored, from a tracker
+  rebuilt up to that play; or ignore restored goals that already had a
+  tremor.
+- **Reason:** the odds the site shows are the current ones, and a restored
+  goal changes them from the current state, not from the state at the time
+  it was scored. Ignoring it would leave the reversal standing, a goal the
+  league counts as gone. Before this, the engine took the restored goal's
+  own score fields and rewound the game; 20 tremors this season were
+  measured from a wrong score, including the season's two biggest.
+
+## 2026-12-11: Current odds are the latest run by time
+
+- **Decision:** the api's "current" sim run (team pages, game pages, link
+  previews, health) is the one with the latest `as_of`, not the highest id.
+- **Alternatives:** keep id order and have recomputes write runs without
+  odds rows; mark recompute runs with a trigger the api skips.
+- **Reason:** recomputing a past night (precompute, `repair-tremors`)
+  correctly dates its runs to that night but gives them the newest ids;
+  ordering by time needs no new convention and is right for any future
+  backfill.

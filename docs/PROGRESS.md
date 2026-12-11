@@ -313,8 +313,40 @@ built from the recording:
     `player-values` run took about 17 minutes for 2,786 games and 1,217
     players.
 
+- Launch review, overnight Dec 10 to 11 (2026-12-11). Every page walked
+  in a browser against production data, phones and desktop, both themes.
+  - Data: 20 of 3,213 tremors this season had a score before and after
+    that did not differ by one goal, including 6 of the 10 biggest (the
+    season's top two, McQueen M8.2 and Tomasino M6.9 on Nov 1, and two
+    from ANA-MTL on Dec 10). Cause: when the feed dropped a goal for a
+    poll and restored it, the engine applied it in turn and took its own
+    score fields, rewinding the game; the restored goal and the next goal
+    were measured from the wrong state. Fixed in `SeasonEngine._restore`
+    (test in test_engine.py), and `aftershock repair-tremors --season`
+    recomputes the nights that hold one (ids kept) and rewrites their
+    recaps. Run on the VM after backing up tremors, recaps, and replay
+    bundles to `~/backups/` on the VM.
+  - The api took "current odds" from the highest sim run id; a recompute
+    adds runs dated to past nights with new ids, so team pages showed
+    weeks-old odds while one ran. Now the latest `as_of`.
+  - OpenAI credits are exhausted (429 since late November), so every
+    recap since Nov 5 is the template. The template now reads like a
+    game story; all template recaps were rewritten with it.
+  - Site: Tonight groups games Live, Later tonight, Final (finals show
+    each team's playoff odds and change today, replays say In progress);
+    team pages show the record, place, distance to the playoff line, goal
+    differential, and the last ten results; player cards show assists and
+    points; game pages put goal ripples on one scale and list assists;
+    standings add P% and the record on phones; Roster Lab starts from a
+    grid of teams; What-If marks games in progress; goalie board and a few
+    labels reworded.
+
 ## Next
 
+0. Add OpenAI credits (the recap model has answered 429
+   `credit_balance_exhausted` since late November; recaps fall back to the
+   template). Then, if wanted, rewrite recent recaps with
+   `aftershock recap YYYY-MM-DD` in the worker container.
 1. The X goal bot is built and deployed, switched off (2026-10-24). The
    owner creates @puckquake and its developer app and adds the keys
    (DEPLOY, "Goal bot on X"); then a full night in dry run, then live.
