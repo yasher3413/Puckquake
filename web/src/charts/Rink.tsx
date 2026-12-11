@@ -115,8 +115,22 @@ export function Rink({
   const circle = (cx: number, cy: number, r: number, props: React.SVGProps<SVGCircleElement>) => (
     <circle cx={tx(cx)} cy={ty(cy)} r={s(r)} {...props} />
   );
+  // A line across the ice ends at the boards: inside a rounded corner
+  // (28 ft radius), it is shorter than the rink is wide.
+  const R = 28;
+  const halfAt = (x: number) => {
+    const dx = Math.abs(x) - (W / 2 - R);
+    return dx <= 0 ? H / 2 : H / 2 - R + Math.sqrt(Math.max(0, R * R - dx * dx));
+  };
   const line = (x: number, color: string, w: number) => (
-    <line x1={tx(x)} x2={tx(x)} y1={ty(H / 2)} y2={ty(-H / 2)} stroke={color} strokeWidth={s(w)} />
+    <line
+      x1={tx(x)}
+      x2={tx(x)}
+      y1={ty(halfAt(x))}
+      y2={ty(-halfAt(x))}
+      stroke={color}
+      strokeWidth={s(w)}
+    />
   );
   const crease = (side: 1 | -1) => {
     const gx = side * 89;
@@ -165,7 +179,7 @@ export function Rink({
           y={ty(H / 2)}
           width={s(W)}
           height={s(H)}
-          rx={s(28)}
+          rx={s(R)}
           fill="var(--surface)"
           stroke="var(--ink-soft)"
           strokeWidth={s(0.6)}
