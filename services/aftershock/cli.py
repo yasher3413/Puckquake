@@ -244,6 +244,17 @@ def repair_tremors(
     typer.echo(json.dumps(asyncio.run(run(season, dry_run=dry_run)), indent=2, default=str))
 
 
+@app.command("scoring-changes")
+def scoring_changes(
+    season: Annotated[int, typer.Option(help="Season id, e.g. 20262027.")],
+    days: Annotated[int, typer.Option(help="Nights back to check; 0 for the whole season.")] = 7,
+) -> None:
+    """Apply scorer and assist changes the league made after games ended."""
+    from aftershock.jobs.scoring import run_scoring_changes
+
+    typer.echo(json.dumps(asyncio.run(run_scoring_changes(season, days=days or None))))
+
+
 @app.command("bootstrap-lite")
 def bootstrap_lite() -> None:
     """Load 2024-25 onward, compute ratings, and precompute 2025-26 with replays.

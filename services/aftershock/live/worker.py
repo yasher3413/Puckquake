@@ -695,6 +695,13 @@ class Worker:
         except Exception as exc:
             log.exception("worker.catch_up_failed", error=str(exc))
         await self.reconcile(self.standings)
+        from aftershock.jobs.scoring import run_scoring_changes
+
+        try:
+            # Assists and scorer changes the league made after the final horn.
+            await run_scoring_changes(self.season, days=7)
+        except Exception as exc:
+            log.warning("worker.scoring_changes_failed", error=str(exc))
         from aftershock.jobs.onice import run_on_ice
 
         try:
