@@ -303,6 +303,57 @@ export default function TeamPage() {
             )}
           </Section>
 
+          <div className="grid gap-x-10 md:grid-cols-2">
+            {(data.recent ?? []).length > 0 && <Recent games={data.recent} />}
+            <Section title="Coming up" id="sched-h">
+              <table className="w-full text-[14px]">
+                <thead className="text-left text-[12px] text-ink-soft">
+                  <tr>
+                    <th className="font-normal">Game</th>
+                    <th className="text-right font-normal">Win</th>
+                    <th className="w-24 font-normal">
+                      <span className="sr-only">Difficulty</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.remaining.slice(0, 12).map((g, i) => (
+                    <tr
+                      key={g.game_id}
+                      className={`border-t border-ice-scratch ${schedFold.item(i)}`}
+                    >
+                      <td className="py-1.5">
+                        <Link to={`/game/${g.game_id}`} className="hover:underline">
+                          {g.home ? "vs" : "at"} {g.opponent}
+                        </Link>{" "}
+                        <span className="text-ink-soft">
+                          {new Date(g.start_utc).toLocaleDateString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </span>
+                      </td>
+                      <td className="text-right tabular-nums">{pct(g.p_win, 0)}</td>
+                      <td className="pl-3">
+                        <div
+                          className="h-1.5 rounded-full bg-ice-scratch"
+                          role="img"
+                          aria-label={`Win probability ${pct(g.p_win)}`}
+                        >
+                          <div
+                            className="h-full rounded-full bg-ink"
+                            style={{ width: `${g.p_win * 100}%` }}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {schedFold.more(Math.min(data.remaining.length, 12), "games")}
+            </Section>
+          </div>
+
           <Section title="Who to root for this week" id="root-h">
             {data.rooting.length === 0 ? (
               <p className="text-[14px] text-ink-soft">
@@ -401,101 +452,49 @@ export default function TeamPage() {
             </Section>
           </div>
 
-          <div className="grid gap-x-10 md:grid-cols-2">
-            <div>
-              {(data.recent ?? []).length > 0 && <Recent games={data.recent} />}
-              <Section title="Coming up" id="sched-h">
-                <table className="w-full text-[14px]">
-                  <thead className="text-left text-[12px] text-ink-soft">
-                    <tr>
-                      <th className="font-normal">Game</th>
-                      <th className="text-right font-normal">Win</th>
-                      <th className="w-24 font-normal">
-                        <span className="sr-only">Difficulty</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.remaining.slice(0, 12).map((g, i) => (
-                      <tr
-                        key={g.game_id}
-                        className={`border-t border-ice-scratch ${schedFold.item(i)}`}
+          <Section title="Playoff Probability Added" id="ppa-h">
+            <table className="w-full text-[14px]">
+              <thead className="text-left text-[12px] text-ink-soft">
+                <tr>
+                  <th className="font-normal">Player</th>
+                  <th className="text-right font-normal">Goals</th>
+                  <th className="text-right font-normal">PPA</th>
+                  <th className="text-right font-normal">Assist PPA</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.players.map((p, i) => (
+                  <tr
+                    key={p.player.id}
+                    className={`border-t border-ice-scratch ${ppaFold.item(i)}`}
+                  >
+                    <td className="py-1.5">
+                      <Link
+                        to={`/player/${p.player.id}`}
+                        className="inline-flex items-center gap-2 underline-offset-4 hover:underline"
                       >
-                        <td className="py-1.5">
-                          <Link to={`/game/${g.game_id}`} className="hover:underline">
-                            {g.home ? "vs" : "at"} {g.opponent}
-                          </Link>{" "}
-                          <span className="text-ink-soft">
-                            {new Date(g.start_utc).toLocaleDateString(undefined, {
-                              month: "short",
-                              day: "numeric",
-                            })}
-                          </span>
-                        </td>
-                        <td className="text-right tabular-nums">{pct(g.p_win, 0)}</td>
-                        <td className="pl-3">
-                          <div
-                            className="h-1.5 rounded-full bg-ice-scratch"
-                            role="img"
-                            aria-label={`Win probability ${pct(g.p_win)}`}
-                          >
-                            <div
-                              className="h-full rounded-full bg-ink"
-                              style={{ width: `${g.p_win * 100}%` }}
-                            />
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {schedFold.more(Math.min(data.remaining.length, 12), "games")}
-              </Section>
-            </div>
-            <Section title="Playoff Probability Added" id="ppa-h">
-              <table className="w-full text-[14px]">
-                <thead className="text-left text-[12px] text-ink-soft">
-                  <tr>
-                    <th className="font-normal">Player</th>
-                    <th className="text-right font-normal">Goals</th>
-                    <th className="text-right font-normal">PPA</th>
-                    <th className="text-right font-normal">Assist PPA</th>
+                        <Headshot
+                          playerId={p.player.id}
+                          name={p.player.name}
+                          team={abbrev}
+                          season={seasonOf(new Date().toISOString().slice(0, 10))}
+                          size={28}
+                        />
+                        {p.player.name}
+                      </Link>
+                    </td>
+                    <td className="text-right tabular-nums">{p.goals}</td>
+                    <td className="text-right tabular-nums">{pp(p.ppa)}</td>
+                    <td className="text-right tabular-nums text-ink-soft">{pp(p.assist_ppa)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {data.players.map((p, i) => (
-                    <tr
-                      key={p.player.id}
-                      className={`border-t border-ice-scratch ${ppaFold.item(i)}`}
-                    >
-                      <td className="py-1.5">
-                        <Link
-                          to={`/player/${p.player.id}`}
-                          className="inline-flex items-center gap-2 underline-offset-4 hover:underline"
-                        >
-                          <Headshot
-                            playerId={p.player.id}
-                            name={p.player.name}
-                            team={abbrev}
-                            season={seasonOf(new Date().toISOString().slice(0, 10))}
-                            size={28}
-                          />
-                          {p.player.name}
-                        </Link>
-                      </td>
-                      <td className="text-right tabular-nums">{p.goals}</td>
-                      <td className="text-right tabular-nums">{pp(p.ppa)}</td>
-                      <td className="text-right tabular-nums text-ink-soft">{pp(p.assist_ppa)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {ppaFold.more(data.players.length, "players")}
-              {data.players.length === 0 && (
-                <p className="text-[14px] text-ink-soft">No goals yet this season.</p>
-              )}
-            </Section>
-          </div>
+                ))}
+              </tbody>
+            </table>
+            {ppaFold.more(data.players.length, "players")}
+            {data.players.length === 0 && (
+              <p className="text-[14px] text-ink-soft">No goals yet this season.</p>
+            )}
+          </Section>
           <details className="group pt-10">
             <summary className="display cursor-pointer text-[22px] font-bold text-ink-soft">
               Embed these odds on your site
