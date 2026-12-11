@@ -152,6 +152,18 @@ def _text(
     )
 
 
+def _mag(m: float) -> str:
+    """A magnitude as the site writes it: under 0.05 is "<0.1", not "0.0"."""
+    return "<0.1" if m < 0.05 else f"{m:.1f}"
+
+
+def _change_color(d: float) -> str:
+    """Blue up, red down, and ink for a change that rounds to zero."""
+    if round(d * 100, 1) == 0:
+        return INK_SOFT
+    return BLUE if d > 0 else GOAL
+
+
 def _pp(d: float) -> str:
     v = round(d * 100, 1)
     sign = "+" if v > 0 else ("−" if v < 0 else "")
@@ -203,7 +215,7 @@ def tremor_og(t: S.Tremor, teams: list[S.TeamInfo]) -> str:
     # are what people read once the number has caught their eye in a feed.
     parts = [
         _text(60, 88, f"{t.night_date:%B %-d, %Y}", 26, fill=INK_SOFT),
-        _text(54, 228, f"{t.magnitude:.1f}", 150, family=DISPLAY, weight=800, fill=GOAL),
+        _text(54, 228, _mag(t.magnitude), 150, family=DISPLAY, weight=800, fill=GOAL),
         _text(60, 268, "Magnitude", 24, fill=INK_SOFT),
         # Long names step down so they stop short of the map at x=560.
         _text(60, 354, who, min(56, int(480 / (0.56 * max(len(who), 1)))), weight=600),
@@ -212,7 +224,7 @@ def tremor_og(t: S.Tremor, teams: list[S.TeamInfo]) -> str:
     y = 466
     for d in t.deltas[:3]:
         parts.append(_text(60, y, d.team, 38, family=DISPLAY, weight=800))
-        parts.append(_text(163, y, _pp(d.d_playoffs), 32, fill=BLUE if d.d_playoffs > 0 else GOAL))
+        parts.append(_text(163, y, _pp(d.d_playoffs), 32, fill=_change_color(d.d_playoffs)))
         y += 44
     parts.append(_mini_map(t, teams, 560, 100, 600, 470))
     parts.append(_text(1140, 88, "Puckquake", 40, family=DISPLAY, weight=800, anchor="end"))
@@ -226,7 +238,7 @@ def tremor_card(t: S.Tremor, teams: list[S.TeamInfo]) -> str:
     parts = [
         _text(70, 110, "Puckquake", 52, family=DISPLAY, weight=800),
         _text(70, 160, f"{t.night_date:%B %-d, %Y}", 30, fill=INK_SOFT),
-        _text(60, 400, f"{t.magnitude:.1f}", 260, family=DISPLAY, weight=800, fill=GOAL),
+        _text(60, 400, _mag(t.magnitude), 260, family=DISPLAY, weight=800, fill=GOAL),
         _text(70, 450, "Magnitude", 30, fill=INK_SOFT),
         _text(70, 530, who, 54, weight=600),
         _text(70, 580, line, 30, fill=INK_SOFT),
@@ -287,7 +299,7 @@ def night_og(night: Any, tremors: list[S.Tremor], n_games: int) -> str:
     y = 300
     for t in sorted(tremors, key=lambda x: -x.magnitude)[:4]:
         who, _ = _headline(t)
-        parts.append(_text(60, y, f"{t.magnitude:.1f}", 64, family=DISPLAY, weight=800, fill=GOAL))
+        parts.append(_text(60, y, _mag(t.magnitude), 64, family=DISPLAY, weight=800, fill=GOAL))
         parts.append(_text(190, y - 10, f"{who} ({t.team})", 32, weight=600))
         parts.append(_text(190, y + 22, f"{t.team} playoff odds {_pp(t.ppa)}", 24, fill=INK_SOFT))
         y += 80
@@ -428,7 +440,7 @@ def game_og(g: S.GameSummary, tremors: list[S.Tremor]) -> str:
     y = 300
     for t in goals:
         who, _ = _headline(t)
-        parts.append(_text(60, y, f"{t.magnitude:.1f}", 64, family=DISPLAY, weight=800, fill=GOAL))
+        parts.append(_text(60, y, _mag(t.magnitude), 64, family=DISPLAY, weight=800, fill=GOAL))
         parts.append(_text(190, y - 10, f"{who} ({t.team})", 32, weight=600))
         parts.append(_text(190, y + 22, f"{t.team} playoff odds {_pp(t.ppa)}", 24, fill=INK_SOFT))
         y += 80
