@@ -69,6 +69,16 @@ export function TeamRing({
       >
         {odds == null ? "-" : pct(odds)}
       </text>
+      <text
+        x={size / 2}
+        y={size / 2 + size * 0.27}
+        textAnchor="middle"
+        fontSize={Math.max(12, size * 0.065)}
+        fill="var(--ink-soft)"
+        aria-hidden
+      >
+        playoff odds
+      </text>
       <rect x={size / 2 - 16} y={size + 4} width={32} height={6} fill={color} />
     </svg>
   );

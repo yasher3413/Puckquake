@@ -1,6 +1,6 @@
 import { Link, useParams } from "react-router";
-import { useTeam, isNotFound } from "../api/client";
-import type { RootingLine } from "../api/types.gen";
+import { useStateQuery, useTeam, isNotFound } from "../api/client";
+import type { RootingLine, StandingsRow } from "../api/types.gen";
 import { Bars } from "../charts/Bars";
 import { SeasonSeismogram, TeamRing, type Spike } from "../charts/TeamBoard";
 import { useWidth } from "../charts/useWidth";
@@ -41,6 +41,34 @@ function outcomeText(line: RootingLine, key: string): string {
   return `${winner} ${OUTCOME_WORDS[key] ?? ""}`;
 }
 
+function ordinal(n: number): string {
+  const v = n % 100;
+  const suffix = v >= 11 && v <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${suffix}`;
+}
+
+/** How far a team is from the playoff line in its conference: points ahead
+ * of the first team out, or behind the second wild card, with games in hand
+ * when the two have not played the same number. */
+function playoffLine(row: StandingsRow, all: StandingsRow[]): string | null {
+  const conf = all.filter((r) => r.conference === row.conference);
+  const inSpot = row.division_rank <= 3 || (row.wildcard_rank ?? 99) <= 2;
+  const other = conf.find((r) => r.wildcard_rank === (inSpot ? 3 : 2));
+  if (!other || other.team === row.team) return null;
+  const gap = inSpot ? row.points - other.points : other.points - row.points;
+  const games = other.gp - row.gp;
+  const n = Math.abs(games);
+  const hand =
+    games === 0
+      ? ""
+      : ` ${games > 0 ? row.team : other.team} has ${n} game${n === 1 ? "" : "s"} in hand.`;
+  const pts = `${gap} point${gap === 1 ? "" : "s"}`;
+  if (inSpot) return gap > 0 ? `${pts} clear of ${other.team}, the first team out.${hand}` : null;
+  return gap > 0
+    ? `${pts} behind ${other.team} for the last wild card.${hand}`
+    : `Level on points with ${other.team} for the last wild card.${hand}`;
+}
+
 function Section({
   title,
   children,
@@ -63,6 +91,8 @@ function Section({
 export default function TeamPage() {
   const abbrev = (useParams().abbrev ?? "").toUpperCase();
   const { data, isLoading, isError, error, refetch } = useTeam(abbrev);
+  const league = useStateQuery();
+  const row = league.data?.standings.find((r) => r.team === abbrev);
   const dark = useDarkScheme();
   const [ref, width] = useWidth<HTMLDivElement>(720);
   const { team: myTeam, setTeam } = useMyTeam();
@@ -85,6 +115,7 @@ export default function TeamPage() {
   if (!data) return <PageMessage title={`No team called ${abbrev}`} />;
 
   const t = data.team;
+  const cutLine = row ? playoffLine(row, league.data?.standings ?? []) : null;
   const o = data.odds;
   const history = data.history;
   const toSeries = (k: string) =>
@@ -141,8 +172,25 @@ export default function TeamPage() {
             <h1 className="display text-[38px] font-extrabold leading-[0.95] md:text-[60px]">
               {t.name}
             </h1>
-            <p className="mt-2 text-[15px] text-ink/80">
-              {t.division} Division, {t.conference} Conference. Home ice: {t.arena}.
+            {row && row.gp > 0 && (
+              <p className="mt-3 text-[17px] text-ink">
+                <span className="display text-[24px] font-bold tabular-nums">
+                  {row.w}-{row.l}-{row.otl}
+                </span>
+                <span className="ml-2 tabular-nums">
+                  {row.points} points in {row.gp} games, {ordinal(row.division_rank)} in the{" "}
+                  {t.division}
+                  {row.wildcard_rank != null && row.division_rank > 3
+                    ? `, ${ordinal(row.wildcard_rank)} in the ${t.conference} wild-card race`
+                    : ""}
+                  .{cutLine && ` ${cutLine}`} Goal differential{" "}
+                  {row.gf - row.ga > 0 ? "+" : row.gf === row.ga ? "" : "−"}
+                  {Math.abs(row.gf - row.ga)}.
+                </span>
+              </p>
+            )}
+            <p className="mt-1 text-[14px] text-ink/80">
+              {t.conference} Conference. Home ice: {t.arena}.
             </p>
             {o && (
               <dl className="mt-5 grid max-w-xl grid-cols-3 divide-x divide-ice-scratch border-y border-ice-scratch">
