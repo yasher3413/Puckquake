@@ -1,5 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../api/client";
 import { useDocumentMeta } from "../lib/meta";
 import { ELSEWHERE, EMAIL } from "../lib/contact";
 
@@ -43,6 +45,13 @@ const STEPS: { title: string; body: ReactNode; math?: string }[] = [
 ];
 
 export default function AboutPage() {
+  // Goal alerts need a push key on the server; describe them only when on.
+  const alertsOn = !!useQuery({
+    queryKey: ["push-key"],
+    queryFn: () => api<{ key: string | null }>("/push/key"),
+    retry: false,
+    staleTime: Infinity,
+  }).data?.key;
   // The page loads lazily, after the router has tried to scroll to the
   // footer's #nerds or #maker link, so scroll once it exists.
   const { hash } = useLocation();
@@ -124,9 +133,9 @@ export default function AboutPage() {
         <H id="privacy">Privacy</H>
         <p>
           No accounts, no ads, no tracking scripts. Your browser remembers the team you pick and
-          whether you have seen the walkthrough; neither leaves your device. If you turn on goal
-          alerts, the server keeps your browser's alert address and team so it can send them, and
-          deletes both when you turn alerts off.
+          whether you have seen the walkthrough; neither leaves your device.
+          {alertsOn &&
+            " If you turn on goal alerts, the server keeps your browser's alert address and team so it can send them, and deletes both when you turn alerts off."}
         </p>
 
         <H id="data">Data</H>
