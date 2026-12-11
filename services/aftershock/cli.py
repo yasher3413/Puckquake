@@ -233,6 +233,17 @@ def precompute(
     asyncio.run(run())
 
 
+@app.command("repair-tremors")
+def repair_tremors(
+    season: Annotated[int, typer.Option(help="Season id, e.g. 20262027.")],
+    dry_run: Annotated[bool, typer.Option(help="List the bad tremors and nights only.")] = False,
+) -> None:
+    """Recompute nights holding a goal measured from the wrong score."""
+    from aftershock.jobs.repair import repair_tremors as run
+
+    typer.echo(json.dumps(asyncio.run(run(season, dry_run=dry_run)), indent=2, default=str))
+
+
 @app.command("bootstrap-lite")
 def bootstrap_lite() -> None:
     """Load 2024-25 onward, compute ratings, and precompute 2025-26 with replays.
