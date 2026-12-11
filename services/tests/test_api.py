@@ -559,3 +559,35 @@ async def test_admin_locks_out_guessing(client: Any) -> None:
     assert (await c.post("/api/admin/login", json={"password": "x"})).status_code == 429
     locked = await c.post("/api/admin/login", json={"password": "correct horse"})
     assert locked.status_code == 429
+
+
+async def test_team_odds_come_from_the_latest_moment_not_the_newest_run(
+    client: Any, db_engine: AsyncEngine
+) -> None:
+    """Recomputing a past night writes runs dated back to that night with new
+    ids; the team page must keep showing the current odds."""
+    c, _ = client
+    maker = async_sessionmaker(db_engine, expire_on_commit=False)
+    async with maker() as s, s.begin():
+        old = SimRun(
+            season=20262027,
+            trigger="goal",
+            n_sims=100,
+            seed=2,
+            state_hash="y",
+            duration_ms=10.0,
+            as_of=datetime.now(UTC) - timedelta(days=30),
+        )
+        s.add(old)
+        await s.flush()
+        s.add(
+            TeamOdds(
+                sim_run_id=old.id,
+                team="TOR",
+                points_hist={"80": 1},
+                seed_dist={"out": 1.0},
+                **{**ODDS, "p_playoffs": 0.25},
+            )
+        )
+    t = (await c.get("/api/teams/TOR?season=20262027")).json()
+    assert t["odds"]["p_playoffs"] == 0.6

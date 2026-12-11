@@ -161,7 +161,14 @@ async def tremor_page(
 
 
 async def latest_run(session: AsyncSession, season: int) -> SimRun | None:
-    q = select(SimRun).where(SimRun.season == season).order_by(desc(SimRun.id)).limit(1)
+    """The run for the latest moment. Not the highest id: recomputing a past
+    night (precompute, repair-tremors) adds runs dated back to that night."""
+    q = (
+        select(SimRun)
+        .where(SimRun.season == season)
+        .order_by(SimRun.as_of.desc().nulls_last(), desc(SimRun.id))
+        .limit(1)
+    )
     return (await session.execute(q)).scalar_one_or_none()
 
 
