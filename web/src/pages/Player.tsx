@@ -26,6 +26,8 @@ function GoalLog({ goals, width }: { goals: Tremor[]; width: number }) {
   const pad = { l: 8, r: 8, t: 22, b: 24 };
   if (goals.length === 0)
     return <p className="text-[15px] text-ink-soft">No goals this season yet.</p>;
+  // Before the container is measured there is nothing to draw into.
+  if (width <= pad.l + pad.r) return <div style={{ height: h }} />;
   const times = goals.map((g) => Date.parse(`${g.night_date}T12:00:00Z`));
   const t0 = Math.min(...times) - 86_400_000 * 3;
   const t1 = Math.max(...times) + 86_400_000 * 3;
@@ -160,6 +162,8 @@ export default function PlayerPage() {
       ]
     : [
         ["Goals", String(s?.goals ?? 0)],
+        ["Assists", String(s?.assists ?? 0)],
+        ["Points", String((s?.goals ?? 0) + (s?.assists ?? 0))],
         ["Goal PPA", pp(s?.ppa ?? 0)],
         ["Assist PPA", pp(s?.assist_ppa ?? 0)],
         ["On-ice PPA", s?.on_ice_ppa != null ? pp(s.on_ice_ppa) : "-"],
@@ -196,10 +200,13 @@ export default function PlayerPage() {
               {data.name}
             </h1>
             <dl
-              className={`mt-5 grid max-w-2xl divide-ice-scratch border-y border-ice-scratch ${goalie ? "grid-cols-2 divide-x" : "grid-cols-2 sm:grid-cols-4 sm:divide-x"}`}
+              className={`mt-5 grid max-w-2xl divide-ice-scratch border-y border-ice-scratch ${goalie ? "grid-cols-2 divide-x" : "grid-cols-3 [&>*:not(:nth-child(3n+1))]:border-l [&>*:not(:nth-child(3n+1))]:border-ice-scratch [&>*:nth-child(n+4)]:border-t [&>*:nth-child(n+4)]:border-ice-scratch"}`}
             >
               {cells.map(([k, v]) => (
-                <div key={k} className="py-2 pr-3 sm:px-3 sm:first:pl-0">
+                <div
+                  key={k}
+                  className={`py-2 pr-3 ${goalie ? "sm:px-3 sm:first:pl-0" : "pl-3 [&:nth-child(3n+1)]:pl-0"}`}
+                >
                   <dt className="text-[12px] text-ink/80">{k}</dt>
                   <dd className="display text-[30px] font-bold leading-none tabular-nums">{v}</dd>
                 </div>
@@ -354,14 +361,30 @@ export default function PlayerPage() {
               By season
             </h2>
             <table className="w-full text-[14px]">
-              <thead className="text-left text-[12px] text-ink-soft">
+              <thead className="text-left text-[12px] text-ink-soft [&_abbr]:no-underline">
                 <tr>
                   <th className="font-normal">Season</th>
                   <th className="font-normal">Team</th>
-                  <th className="text-right font-normal">{goalie ? "Goals allowed" : "Goals"}</th>
+                  <th className="text-right font-normal">
+                    {goalie ? "Goals allowed" : <abbr title="Goals">G</abbr>}
+                  </th>
+                  {!goalie && (
+                    <th className="text-right font-normal">
+                      <abbr title="Assists">A</abbr>
+                    </th>
+                  )}
+                  {!goalie && (
+                    <th className="text-right font-normal">
+                      <abbr title="Points">P</abbr>
+                    </th>
+                  )}
                   <th className="text-right font-normal">{goalie ? "PPA allowed" : "PPA"}</th>
-                  {!goalie && <th className="text-right font-normal">Assist PPA</th>}
-                  {!goalie && <th className="text-right font-normal">On-ice PPA</th>}
+                  {!goalie && (
+                    <th className="hidden text-right font-normal sm:table-cell">Assist PPA</th>
+                  )}
+                  {!goalie && (
+                    <th className="hidden text-right font-normal sm:table-cell">On-ice PPA</th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -389,12 +412,22 @@ export default function PlayerPage() {
                     <td className="text-right tabular-nums">
                       {goalie ? x.goals_allowed : x.goals}
                     </td>
+                    {!goalie && <td className="text-right tabular-nums">{x.assists}</td>}
+                    {!goalie && (
+                      <td className="text-right font-semibold tabular-nums">
+                        {x.goals + x.assists}
+                      </td>
+                    )}
                     <td className="text-right tabular-nums">
                       {pp(goalie ? x.goalie_ppa_allowed : x.ppa)}
                     </td>
-                    {!goalie && <td className="text-right tabular-nums">{pp(x.assist_ppa)}</td>}
                     {!goalie && (
-                      <td className="text-right tabular-nums">
+                      <td className="hidden text-right tabular-nums sm:table-cell">
+                        {pp(x.assist_ppa)}
+                      </td>
+                    )}
+                    {!goalie && (
+                      <td className="hidden text-right tabular-nums sm:table-cell">
                         {x.on_ice_ppa != null ? pp(x.on_ice_ppa) : "-"}
                       </td>
                     )}
