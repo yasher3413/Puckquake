@@ -129,7 +129,10 @@ function Results({ query, onPick }: { query: string; onPick: (to: string) => voi
       if (!hits.length) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
-        setActive((a) => (a + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length);
+        setSel({
+          query,
+          i: (active + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length,
+        });
       } else if (e.key === "Enter") {
         e.preventDefault();
         onPick(hits[active]!.to);
@@ -137,7 +140,7 @@ function Results({ query, onPick }: { query: string; onPick: (to: string) => voi
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [hits, active, onPick]);
+  }, [hits, active, query, onPick]);
 
   if (!q.length)
     return (
