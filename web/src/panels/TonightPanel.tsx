@@ -146,8 +146,10 @@ export function TonightPanel() {
     <section aria-labelledby="tonight-h" className="px-4 py-3" data-tour="games">
       <div className="flex items-baseline justify-between">
         <h2 id="tonight-h" className="display text-[24px] font-bold">
-          {mode === "replay" && list[0]
+          {/* The tab above already says Tonight; the heading gives the date. */}
+          {list[0]
             ? new Date(`${list[0].night_date}T12:00:00Z`).toLocaleDateString(undefined, {
+                ...(replay ? {} : { weekday: "long" }),
                 month: "long",
                 day: "numeric",
                 timeZone: "UTC",
