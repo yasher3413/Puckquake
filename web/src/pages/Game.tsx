@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router";
-import { useGame, isNotFound } from "../api/client";
+import { useGame, useStateQuery, isNotFound } from "../api/client";
 import type { GamePreview, Tremor } from "../api/types.gen";
 import { LineChart } from "../charts/LineChart";
 import { Rink } from "../charts/Rink";
@@ -163,6 +163,7 @@ function Stakes({ preview }: { preview: GamePreview }) {
 export default function GamePage() {
   const id = useParams().id ?? "";
   const { data, isLoading, isError, error, refetch } = useGame(id);
+  const league = useStateQuery();
   const [ref, width] = useWidth<HTMLDivElement>(800);
   const g = data?.game;
   useDocumentMeta(
@@ -214,13 +215,22 @@ export default function GamePage() {
   const biggest = [...data.tremors]
     .filter((t) => !t.overturned)
     .sort((a, b) => b.magnitude - a.magnitude)[0];
+  // Before puck drop, each side's record, as every game preview gives it.
+  const records: Record<string, string> = Object.fromEntries(
+    (league.data?.standings ?? []).map((r) => [r.team, `${r.w}-${r.l}-${r.otl}`]),
+  );
   const side = (team: string, score: number | null | undefined, home: boolean) => (
     <Link
       to={`/team/${team}`}
       className={`flex items-center gap-3 ${home ? "sm:flex-row-reverse sm:text-right" : ""}`}
     >
       <TeamLogo team={team} size={56} />
-      <span className="display text-[34px] font-bold leading-none md:text-[44px]">{team}</span>
+      <span className="flex flex-col">
+        <span className="display text-[34px] font-bold leading-none md:text-[44px]">{team}</span>
+        {upcoming && records[team] && (
+          <span className="mt-1 text-[14px] text-ink-soft tabular-nums">{records[team]}</span>
+        )}
+      </span>
       {!upcoming && (
         <span className="display w-14 text-center text-[56px] font-extrabold leading-none tabular-nums md:text-[72px]">
           {score ?? "-"}
