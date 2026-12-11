@@ -269,7 +269,7 @@ export default function TeamPage() {
                         {v}
                       </dd>
                       {sub && (
-                        <dd className="mt-1 text-[12px] leading-snug text-ink-soft tabular-nums">
+                        <dd className="mt-1 text-[12px] leading-snug text-ink/80 tabular-nums">
                           {sub}
                         </dd>
                       )}
