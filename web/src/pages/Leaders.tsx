@@ -237,8 +237,9 @@ function LeaderBoard({
                         {r.team}
                       </Link>
                     )}
-                    {r.player ? ", " : ""}
-                    {r.count} {countLabel(r.count)}
+                    <span className={r.player ? "ml-2" : ""}>
+                      {r.count} {countLabel(r.count)}
+                    </span>
                   </span>
                 </span>
               </span>
