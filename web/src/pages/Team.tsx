@@ -224,40 +224,61 @@ export default function TeamPage() {
             <h1 className="display text-[38px] font-extrabold leading-[0.95] md:text-[60px]">
               {t.name}
             </h1>
-            {row && row.gp > 0 && (
-              <p className="mt-3 text-[17px] text-ink">
-                <span className="display text-[24px] font-bold tabular-nums">
-                  {row.w}-{row.l}-{row.otl}
-                </span>
-                <span className="ml-2 tabular-nums">
-                  {row.points} points in {row.gp} games, {ordinal(row.division_rank)} in the{" "}
-                  {t.division}
-                  {row.wildcard_rank != null && row.division_rank > 3
-                    ? `, ${ordinal(row.wildcard_rank)} in the ${t.conference} wild-card race`
-                    : ""}
-                  .{cutLine && ` ${cutLine}`} Goal differential{" "}
-                  {row.gf - row.ga > 0 ? "+" : row.gf === row.ga ? "" : "−"}
-                  {Math.abs(row.gf - row.ga)}.
-                </span>
-              </p>
-            )}
-            <p className="mt-1 text-[14px] text-ink/80">
-              {t.conference} Conference. Home ice: {t.arena}.
+            <p className="mt-2 text-[14px] text-ink/80">
+              {t.division} Division, {t.conference} Conference. Home ice: {t.arena}.
             </p>
-            {o && (
-              <dl className="mt-5 grid max-w-xl grid-cols-3 divide-x divide-ice-scratch border-y border-ice-scratch">
-                {[
-                  ["Division title", pct(o.p_division)],
-                  ["Stanley Cup", pct(o.p_cup)],
-                  ["Projected points", String(Math.round(o.exp_points))],
-                ].map(([k, v]) => (
-                  <div key={k} className="px-3 py-2 first:pl-0">
-                    <dt className="text-[12px] text-ink/80">{k}</dt>
-                    <dd className="display text-[30px] font-bold leading-none tabular-nums">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
+            {(() => {
+              const diff = row ? row.gf - row.ga : 0;
+              const cells: [string, string, string | null][] = [
+                ...(row && row.gp > 0
+                  ? ([
+                      [
+                        "Record",
+                        `${row.w}-${row.l}-${row.otl}`,
+                        `${row.points} pts in ${row.gp} games`,
+                      ],
+                      [
+                        t.division,
+                        ordinal(row.division_rank),
+                        row.wildcard_rank != null && row.division_rank > 3
+                          ? `${ordinal(row.wildcard_rank)} in the wild-card race`
+                          : "in a playoff spot",
+                      ],
+                      [
+                        "Goal differential",
+                        `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${Math.abs(diff)}`,
+                        `${row.gf} for, ${row.ga} against`,
+                      ],
+                    ] as [string, string, string | null][])
+                  : []),
+                ...(o
+                  ? ([
+                      ["Division title", pct(o.p_division), null],
+                      ["Stanley Cup", pct(o.p_cup), null],
+                      ["Projected points", String(Math.round(o.exp_points)), null],
+                    ] as [string, string, string | null][])
+                  : []),
+              ];
+              if (!cells.length) return null;
+              return (
+                <dl className="mt-5 grid max-w-2xl grid-cols-3 border-y border-ice-scratch [&>*:nth-child(n+4)]:border-t [&>*:nth-child(n+4)]:border-ice-scratch [&>*:not(:nth-child(3n+1))]:border-l [&>*:not(:nth-child(3n+1))]:border-ice-scratch">
+                  {cells.map(([k, v, sub]) => (
+                    <div key={k} className="py-2 pl-3 pr-2 [&:nth-child(3n+1)]:pl-0">
+                      <dt className="text-[12px] text-ink/80">{k}</dt>
+                      <dd className="display text-[30px] font-bold leading-none tabular-nums">
+                        {v}
+                      </dd>
+                      {sub && (
+                        <dd className="mt-1 text-[12px] leading-snug text-ink-soft tabular-nums">
+                          {sub}
+                        </dd>
+                      )}
+                    </div>
+                  ))}
+                </dl>
+              );
+            })()}
+            {cutLine && <p className="mt-3 max-w-2xl text-[15px] font-semibold">{cutLine}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
               {status && <span className="font-semibold">{status}</span>}
               <button
