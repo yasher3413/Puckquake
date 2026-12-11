@@ -149,6 +149,59 @@ function Table({
   );
 }
 
+/** First-round series as the standings stand: the division winner with
+ * the better conference rank meets the second wild card, the other meets
+ * the first, and second plays third in each division. */
+function FirstRound({ conf, rows }: { conf: string; rows: StandingsRow[] }) {
+  const divs = DIVISIONS.filter((d) => d.conference === conf).map((d) => d.name);
+  const at = (division: string, rank: number) =>
+    rows.find((r) => r.division === division && r.division_rank === rank);
+  const wildCard = (n: number) =>
+    rows.find((r) => r.conference === conf && r.division_rank > 3 && r.wildcard_rank === n);
+  const winners = divs
+    .map((d) => at(d, 1))
+    .filter((r): r is StandingsRow => !!r)
+    .sort((a, b) => a.conference_rank - b.conference_rank);
+  if (winners.length < 2 || winners.some((w) => w.gp === 0)) return null;
+  // Seeds the way the league writes them: M1, A2, WC1.
+  const [d0, d1] = [winners[0]!.division, winners[1]!.division];
+  const series: [StandingsRow | undefined, StandingsRow | undefined, string, string][] = [
+    [winners[0], wildCard(2), `${d0[0]}1`, "WC2"],
+    [at(d0, 2), at(d0, 3), `${d0[0]}2`, `${d0[0]}3`],
+    [winners[1], wildCard(1), `${d1[0]}1`, "WC1"],
+    [at(d1, 2), at(d1, 3), `${d1[0]}2`, `${d1[0]}3`],
+  ];
+  const side = (r: StandingsRow | undefined, seed: string) =>
+    r ? (
+      <Link to={`/team/${r.team}`} className="flex min-h-[36px] items-center gap-2 hover:underline">
+        <TeamLogo team={r.team} size={22} />
+        <span className="display text-[19px] font-bold">{r.team}</span>
+        <span className="text-[12px] text-ink-soft tabular-nums">
+          {seed}, {r.points} pts
+        </span>
+      </Link>
+    ) : (
+      <span className="text-ink-soft">To be decided</span>
+    );
+  return (
+    <section aria-label={`${conf} first round if the playoffs started today`}>
+      <h3 className="display text-[24px] font-bold">If the playoffs started today</h3>
+      <ul className="mt-2 grid gap-x-8 sm:grid-cols-2">
+        {series.map(([a, b, sa, sb], i) => (
+          <li
+            key={i}
+            className="flex flex-wrap items-center gap-x-3 border-t border-ice-scratch py-1.5"
+          >
+            {side(a, sa)}
+            <span className="text-[13px] text-ink-soft">vs</span>
+            {side(b, sb)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 const NOTES: Record<View, string> = {
   division: "The top three in each division make the playoffs. The darker line marks third place.",
   wildcard:
@@ -239,6 +292,7 @@ export default function StandingsPage() {
                   ))}
                 {view === "wildcard" && (
                   <>
+                    <FirstRound conf={conf} rows={st} />
                     {divisions.map((d) => (
                       <Table
                         key={d.name}
