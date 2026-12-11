@@ -35,8 +35,9 @@ function gameShare(g: GameSummary, biggest: Tremor | undefined): ShareSpec {
   };
 }
 
-function Ripple({ t }: { t: Tremor }) {
-  const max = Math.max(...t.deltas.map((d) => Math.abs(d.d_playoffs)), 1e-6);
+/** One goal's ripple. Bars share one scale across the game (`max`), so a
+ * goal that barely moved anyone does not draw as long as the game's biggest. */
+function Ripple({ t, max }: { t: Tremor; max: number }) {
   const moved = t.deltas.filter((d) => Math.abs(d.d_playoffs) >= 0.0005);
   // The four biggest movers; the tremor page has the rest.
   const shown = moved.slice(0, 4);
@@ -60,6 +61,28 @@ function Ripple({ t }: { t: Tremor }) {
           ({t.team}), {periodLabel(t.period, t.period_type)} {clock(t.t_period_s)}, {t.away}{" "}
           {t.score_after.away}-{t.score_after.home} {t.home}
           {t.overturned && <span className="ml-2 text-ink-soft">Overturned</span>}
+          {!t.shootout && (
+            <div className="text-[12px] text-ink-soft">
+              {t.assists.length === 0 ? (
+                "Unassisted"
+              ) : (
+                <>
+                  Assists:{" "}
+                  {t.assists.map((a, i) => (
+                    <span key={a.id}>
+                      {i > 0 && ", "}
+                      <Link
+                        to={`/player/${a.id}?season=${t.season}`}
+                        className="underline-offset-4 hover:underline"
+                      >
+                        {a.name}
+                      </Link>
+                    </span>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
       <ul className="mt-2 grid gap-y-0.5 text-[12px]">
@@ -184,6 +207,10 @@ export default function GamePage() {
   const pre = g.pregame;
   const homeWin = pre ? pre.home_reg + pre.home_ot + pre.home_so : null;
   const overtime = pre ? pre.home_ot + pre.home_so + pre.away_ot + pre.away_so : null;
+  const rippleMax = Math.max(
+    0.005,
+    ...data.tremors.flatMap((t) => t.deltas.map((d) => Math.abs(d.d_playoffs))),
+  );
   const biggest = [...data.tremors]
     .filter((t) => !t.overturned)
     .sort((a, b) => b.magnitude - a.magnitude)[0];
@@ -352,7 +379,7 @@ export default function GamePage() {
                 )}
                 <div className="divide-y divide-ice-scratch">
                   {data.tremors.map((t) => (
-                    <Ripple key={t.id} t={t} />
+                    <Ripple key={t.id} t={t} max={rippleMax} />
                   ))}
                 </div>
               </section>
