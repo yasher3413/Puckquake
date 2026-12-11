@@ -75,7 +75,8 @@ function useSteps(phone: boolean): Step[] {
         body: (
           <p>
             The bar is each team's chance to win the game. The small bars on the right show how much
-            it could move the playoff race.
+            it could move the playoff race. Once a game is final, it shows each team's playoff odds
+            and how far they moved that day.
           </p>
         ),
       },
