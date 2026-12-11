@@ -122,43 +122,64 @@ function LatestNight({ night }: { night: NightInfo }) {
   const lede = recap.data?.body.split(/\n\s*\n/)[0]?.trim();
   return (
     <section aria-label="Latest replay" className="min-w-0 bg-surface p-5 md:p-7">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="display text-[38px] font-bold">{longDate(night.night_date)}</h2>
-        <span className="rounded-[var(--radius)] bg-ice-land px-2.5 py-1 text-[12px] font-semibold">
-          Latest replay
-        </span>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <h2 className="display text-[24px] font-bold">{longDate(night.night_date)}</h2>
+        <p className="text-[13px] text-ink-soft">
+          <span className="mr-3 rounded-[var(--radius)] bg-ice-land px-2 py-0.5 font-semibold text-ink">
+            Latest replay
+          </span>
+          {night.n_games} {night.n_games === 1 ? "game" : "games"}, {night.n_tremors}{" "}
+          {night.n_tremors === 1 ? "goal" : "goals"}
+        </p>
       </div>
-      <p className="mt-3 text-[14px] text-ink-soft">
-        {night.n_games} {night.n_games === 1 ? "game" : "games"}, {night.n_tremors}{" "}
-        {night.n_tremors === 1 ? "goal" : "goals"}
-      </p>
-      <h3 className="display mt-5 max-w-[30ch] text-[30px] font-bold leading-[1.1] md:text-[38px]">
+      <h3 className="display mt-5 max-w-[28ch] text-balance text-[28px] font-bold leading-[1.1] md:text-[32px]">
         {recap.data?.headline ?? "Every goal. Every shift in the playoff race."}
       </h3>
       {lede && (
-        <p className="mt-3 line-clamp-3 max-w-[62ch] text-[15px] leading-relaxed text-ink/80">
+        <p className="mt-4 line-clamp-3 max-w-[62ch] text-[15px] leading-relaxed text-ink/80">
           {lede}
         </p>
       )}
       {games.length > 0 && (
-        // Every game, wrapped into rows; a sideways scroll hid most of them.
-        <ul className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(7.25rem,1fr))] gap-x-6 gap-y-4 border-y border-ice-scratch py-4">
-          {games.map((g) => (
-            <li key={g.id} className="min-w-0">
-              <Link to={`/game/${g.id}`} className="block hover:text-blue-line">
-                <div className="display flex items-center gap-2 text-[24px] font-bold">
-                  <TeamLogo team={g.away} size={28} />
-                  {g.away}
-                  <span className="ml-auto pl-2">{g.away_score ?? ""}</span>
-                </div>
-                <div className="display mt-2 flex items-center gap-2 text-[24px] font-bold">
-                  <TeamLogo team={g.home} size={28} />
-                  {g.home}
-                  <span className="ml-auto pl-2">{g.home_score ?? ""}</span>
-                </div>
-              </Link>
-            </li>
-          ))}
+        // A hairline grid: one cell per game, the winner in ink.
+        <ul className="mt-7 grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
+          {games.map((g) => {
+            const done = g.away_score != null && g.home_score != null;
+            const awayWon = done && g.away_score! > g.home_score!;
+            const extra =
+              g.last_period_type && g.last_period_type !== "REG" ? g.last_period_type : null;
+            const row = (
+              team: string,
+              score: number | null | undefined,
+              won: boolean,
+              note?: string | null,
+            ) => (
+              <div
+                className={`flex items-center gap-2 ${done && !won ? "text-ink-soft" : "text-ink"}`}
+              >
+                <TeamLogo team={team} size={20} />
+                <span className="display text-[17px] font-bold">{team}</span>
+                {note && <span className="ml-auto text-[11px] text-ink-soft">{note}</span>}
+                <span
+                  className={`display ${note ? "ml-2" : "ml-auto"} text-[17px] font-bold tabular-nums`}
+                >
+                  {score ?? ""}
+                </span>
+              </div>
+            );
+            return (
+              <li key={g.id} className="min-w-0 outline outline-1 outline-ice-scratch">
+                <Link
+                  to={`/game/${g.id}`}
+                  className="block px-3 py-2.5 hover:bg-ice-land"
+                  aria-label={`${g.away} ${g.away_score ?? ""}, ${g.home} ${g.home_score ?? ""}${extra ? `, ${extra}` : ""}`}
+                >
+                  {row(g.away, g.away_score, awayWon, extra)}
+                  <div className="mt-1">{row(g.home, g.home_score, done && !awayWon)}</div>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
       <Link
