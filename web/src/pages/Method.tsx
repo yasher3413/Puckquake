@@ -136,11 +136,13 @@ export default function MethodPage() {
         <h1 className="display text-[38px] font-extrabold leading-none sm:text-[60px]">
           How it works
         </h1>
-        <p className="mt-5 text-[19px] leading-relaxed">One goal. A different playoff picture.</p>
+        <p className="mt-5 text-[19px] leading-relaxed">
+          How much can a goal in another rink change your team's playoff odds?
+        </p>
         <p className="mt-3 text-[16px] leading-relaxed text-ink-soft">
-          Puckquake watches every NHL game at once. When anyone scores, it reruns the rest of the
-          season thousands of times and measures how that one goal changed every team's chances.
-          Start with the map, then follow the models behind it.
+          We simulate the rest of the season thousands of times, once with the score just before the
+          goal and again with the new score. The difference tells us how much each team gained or
+          lost.
         </p>
         <div className="mt-4 flex flex-wrap gap-x-6">
           <a

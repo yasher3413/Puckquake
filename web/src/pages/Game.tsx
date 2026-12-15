@@ -44,7 +44,10 @@ function Ripple({ t, max }: { t: Tremor; max: number }) {
   return (
     <div className="py-3">
       <div className="flex items-baseline gap-3">
-        <Link to={`/tremor/${t.id}`} className="display text-[28px] font-extrabold">
+        <Link
+          to={`/tremor/${t.id}`}
+          className="display text-[28px] font-extrabold text-blue-line hover:underline"
+        >
           {magnitude(t.magnitude)}
         </Link>
         <div className="text-[14px]">
@@ -204,7 +207,7 @@ export default function GamePage() {
       ? localTime(g.start_utc)
       : liveClock(g);
   const preview = data.preview;
-  const upcoming = (g.state === "FUT" || g.state === "PRE") && !!preview;
+  const upcoming = g.state === "FUT" || g.state === "PRE";
   const pre = g.pregame;
   const homeWin = pre ? pre.home_reg + pre.home_ot + pre.home_so : null;
   const overtime = pre ? pre.home_ot + pre.home_so + pre.away_ot + pre.away_so : null;
@@ -222,17 +225,19 @@ export default function GamePage() {
   const side = (team: string, score: number | null | undefined, home: boolean) => (
     <Link
       to={`/team/${team}`}
-      className={`flex items-center gap-3 ${home ? "sm:flex-row-reverse sm:text-right" : ""}`}
+      className={`flex items-center gap-2 sm:gap-3 ${home ? "flex-row-reverse text-right" : ""}`}
     >
-      <TeamLogo team={team} size={56} />
+      <TeamLogo team={team} size={56} className="max-sm:hidden!" />
       <span className="flex flex-col">
-        <span className="display text-[34px] font-bold leading-none md:text-[44px]">{team}</span>
+        <span className="display text-[28px] font-bold leading-none sm:text-[34px] md:text-[44px]">
+          {team}
+        </span>
         {upcoming && records[team] && (
           <span className="mt-1 text-[14px] text-ink-soft tabular-nums">{records[team]}</span>
         )}
       </span>
       {!upcoming && (
-        <span className="display w-14 text-center text-[56px] font-extrabold leading-none tabular-nums md:text-[72px]">
+        <span className="display text-center text-[44px] sm:text-[56px] font-extrabold leading-none tabular-nums md:text-[72px]">
           {score ?? "-"}
         </span>
       )}
@@ -244,12 +249,17 @@ export default function GamePage() {
         <div className="mx-auto max-w-6xl px-4 py-7 md:px-6">
           <div className="flex items-center justify-between gap-3">
             <p className="text-[13px] text-ink/80">
-              {new Date(g.start_utc).toLocaleDateString(undefined, {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
+              <Link
+                to={`/night/${g.night_date}`}
+                className="underline underline-offset-4 hover:text-blue-line"
+              >
+                {new Date(g.start_utc).toLocaleDateString(undefined, {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric",
+                })}
+              </Link>
               {g.venue ? `, ${g.venue}` : ""}
             </p>
             <ShareMenu spec={gameShare(g, biggest)} />
@@ -257,12 +267,10 @@ export default function GamePage() {
           <h1 className="sr-only">
             {g.away} {g.away_score ?? ""} at {g.home} {g.home_score ?? ""}, {status}
           </h1>
-          <div className="mt-3 grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
+          <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
             {side(g.away, g.away_score, false)}
-            <div className="order-last text-[15px] font-semibold text-ink/80 sm:order-none sm:text-center">
-              {status}
-            </div>
-            <div className="flex sm:justify-end">{side(g.home, g.home_score, true)}</div>
+            <div className="text-center text-[14px] font-semibold text-ink/80">{status}</div>
+            <div className="flex justify-end">{side(g.home, g.home_score, true)}</div>
           </div>
           {upcoming && preview ? (
             <dl className="mt-6 grid grid-cols-2 divide-ice-scratch border-y border-ice-scratch sm:grid-cols-3 sm:divide-x">
@@ -291,6 +299,8 @@ export default function GamePage() {
                 </div>
               )}
             </dl>
+          ) : upcoming ? (
+            <p className="mt-4 text-[14px] text-ink-soft">Game projections are unavailable.</p>
           ) : (
             <dl className="mt-6 grid grid-cols-2 divide-ice-scratch border-y border-ice-scratch sm:grid-cols-3 sm:divide-x">
               <div className="py-2 pr-3 sm:first:pl-0">
@@ -334,8 +344,22 @@ export default function GamePage() {
           {upcoming && preview && <Stakes preview={preview} />}
           {!upcoming && (
             <>
-              <section className="pt-10" aria-labelledby="wp-h">
-                <h2 id="wp-h" className="display mb-4 text-[30px] font-bold">
+              <nav
+                aria-label="Game sections"
+                className="flex flex-wrap gap-x-6 border-b border-ice-scratch text-[14px] font-semibold text-blue-line"
+              >
+                <a href="#wp-h" className="py-3 hover:underline">
+                  Win probability
+                </a>
+                <a href="#shots-h" className="py-3 hover:underline">
+                  Shots
+                </a>
+                <a href="#ripples-h" className="py-3 hover:underline">
+                  Scoring
+                </a>
+              </nav>
+              <section className="pt-6" aria-labelledby="wp-h">
+                <h2 id="wp-h" className="scroll-mt-24 display mb-4 text-[30px] font-bold">
                   {g.home} win probability
                 </h2>
                 <LineChart
@@ -358,13 +382,13 @@ export default function GamePage() {
               </section>
 
               <section className="pt-10" aria-labelledby="shots-h">
-                <h2 id="shots-h" className="display mb-2 text-[30px] font-bold">
+                <h2 id="shots-h" className="scroll-mt-24 display mb-2 text-[30px] font-bold">
                   Shots
                 </h2>
                 <p className="mb-3 max-w-[56ch] text-[13px] text-ink-soft">
                   <span className="font-semibold text-ink">{g.home}</span> shoots right,{" "}
                   <span className="font-semibold text-ink-soft">{g.away}</span> shoots left
-                  (lighter). Bigger dots were likelier to score; filled dots scored.
+                  (lighter). Larger dots show better chances. Filled dots mark goals.
                 </p>
                 <Rink
                   shots={data.shots}
@@ -376,12 +400,13 @@ export default function GamePage() {
               </section>
 
               <section className="pt-10" aria-labelledby="ripples-h">
-                <h2 id="ripples-h" className="display text-[30px] font-bold">
-                  Every goal's ripple
+                <h2 id="ripples-h" className="scroll-mt-24 display text-[30px] font-bold">
+                  Scoring summary
                 </h2>
                 {data.tremors.length > 0 && (
                   <p className="text-[13px] text-ink-soft">
-                    Change in each team's playoff odds, in percentage points.
+                    Select a goal’s magnitude to see how it changed playoff odds across the league.
+                    Bars show percentage points.
                   </p>
                 )}
                 {data.tremors.length === 0 && (

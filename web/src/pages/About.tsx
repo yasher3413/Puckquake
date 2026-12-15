@@ -67,13 +67,19 @@ export default function AboutPage() {
       <article className="max-w-[72ch] text-[16px] leading-relaxed">
         <h1 className="display text-[38px] font-extrabold leading-none sm:text-[60px]">About</h1>
         <p className="mt-5 text-[19px] leading-relaxed">
-          Puckquake treats every NHL goal like an earthquake and shows how far it travels through
-          the playoff race.
+          Your team has the night off. Who should you be rooting for?
         </p>
         <p className="mt-3 text-ink-soft">
-          It watches every game at once. Each time someone scores, it reruns the rest of the season
-          and measures how that one goal changed every team's chances, then draws the result as a
-          shockwave on the map. It is an independent project, made by Yash Gandhi.
+          Puckquake tracks how each NHL goal changes the playoff odds for all 32 teams. Follow the{" "}
+          <Link className="text-blue-line underline" to="/">
+            live map
+          </Link>{" "}
+          or try a result in{" "}
+          <Link className="text-blue-line underline" to="/what-if">
+            What if
+          </Link>{" "}
+          to see which games matter most to your team. Yash Gandhi built Puckquake as an independent
+          project.
         </p>
 
         <H id="feedback">Feedback and bugs</H>

@@ -1,3 +1,4 @@
+import { useMedia } from "../lib/useMedia";
 import { Link, useParams, useSearchParams } from "react-router";
 import { scaleLinear, scaleTime } from "d3-scale";
 import { usePlayer, isNotFound } from "../api/client";
@@ -133,6 +134,7 @@ function GoalLog({ goals, width }: { goals: Tremor[]; width: number }) {
 }
 
 export default function PlayerPage() {
+  const phone = useMedia("(width < 40rem)");
   const id = useParams().id ?? "";
   const [params, setParams] = useSearchParams();
   const season = Number(params.get("season")) || undefined;
@@ -180,71 +182,82 @@ export default function PlayerPage() {
   return (
     <div className="w-full">
       <header className="border-b border-ice-scratch bg-ice-land">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:flex-row sm:items-center md:px-6">
-          <Headshot playerId={data.id} name={data.name} src={data.headshot} size={168} />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-[15px] text-ink/80">
-              {data.team && (
-                <Link
-                  to={`/team/${data.team}`}
-                  className="inline-flex items-center gap-1.5 font-semibold text-ink"
-                >
-                  <TeamLogo team={data.team} size={26} />
-                  {data.team}
-                </Link>
-              )}
-              {data.sweater != null && <span>#{data.sweater}</span>}
-              {data.position && <span>{POSITIONS[data.position] ?? data.position}</span>}
+        <div className="mx-auto grid max-w-6xl grid-cols-[auto_1fr] items-center gap-x-3 px-4 py-5 sm:flex sm:gap-6 sm:py-8 md:px-6">
+          <Headshot
+            playerId={data.id}
+            name={data.name}
+            src={data.headshot}
+            size={phone ? 88 : 168}
+          />
+          <div className="contents sm:block sm:min-w-0 sm:flex-1">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-[14px] text-ink/80">
+                {data.team && (
+                  <Link
+                    to={`/team/${data.team}`}
+                    className="inline-flex items-center gap-1.5 font-semibold text-ink"
+                  >
+                    <TeamLogo team={data.team} size={26} />
+                    {data.team}
+                  </Link>
+                )}
+                {data.sweater != null && <span>#{data.sweater}</span>}
+                {data.position && <span>{POSITIONS[data.position] ?? data.position}</span>}
+              </div>
+              <h1 className="display mt-1 text-[32px] sm:text-[38px] font-extrabold leading-[0.95] md:text-[60px]">
+                {data.name}
+              </h1>
             </div>
-            <h1 className="display mt-1 text-[38px] font-extrabold leading-[0.95] md:text-[60px]">
-              {data.name}
-            </h1>
-            <dl
-              className={`mt-5 grid max-w-2xl divide-ice-scratch border-y border-ice-scratch ${goalie ? "grid-cols-2 divide-x" : "grid-cols-3 [&>*:not(:nth-child(3n+1))]:border-l [&>*:not(:nth-child(3n+1))]:border-ice-scratch [&>*:nth-child(n+4)]:border-t [&>*:nth-child(n+4)]:border-ice-scratch"}`}
-            >
-              {cells.map(([k, v]) => (
-                <div
-                  key={k}
-                  className={`py-2 pr-3 ${goalie ? "sm:px-3 sm:first:pl-0" : "pl-3 [&:nth-child(3n+1)]:pl-0"}`}
-                >
-                  <dt className="text-[12px] text-ink/80">{k}</dt>
-                  <dd className="display text-[30px] font-bold leading-none tabular-nums">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            {quiet && previous && (
-              <p className="mt-3 text-[14px]">
-                No goals yet in {seasonLabel(data.season)}. Last time out:{" "}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setParams({ season: String(previous.season) }, { preventScrollReset: true })
-                  }
-                  className="font-semibold text-blue-line underline-offset-4 hover:underline"
-                >
-                  {previous.goals} goals and {pp(previous.ppa)} in {seasonLabel(previous.season)}
-                </button>
-                .
-              </p>
-            )}
-            {seasonIds.length > 1 && (
-              <label className="mt-4 inline-flex items-center gap-2 text-[13px] text-ink/80">
-                Season
-                <select
-                  value={data.season}
-                  onChange={(e) =>
-                    setParams({ season: e.target.value }, { preventScrollReset: true })
-                  }
-                  className="rounded-[var(--radius)] border border-ice-scratch bg-surface px-2 py-1 text-ink"
-                >
-                  {seasonIds.map((id) => (
-                    <option key={id} value={id}>
-                      {seasonLabel(id)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <div className="col-span-2">
+              <dl
+                className={`mt-5 grid max-w-2xl divide-ice-scratch border-y border-ice-scratch ${goalie ? "grid-cols-2 divide-x" : "grid-cols-3 [&>*:not(:nth-child(3n+1))]:border-l [&>*:not(:nth-child(3n+1))]:border-ice-scratch [&>*:nth-child(n+4)]:border-t [&>*:nth-child(n+4)]:border-ice-scratch"}`}
+              >
+                {cells.map(([k, v]) => (
+                  <div
+                    key={k}
+                    className={`py-2 pr-1 sm:pr-3 ${goalie ? "sm:px-3 sm:first:pl-0" : "pl-1 sm:pl-3 [&:nth-child(3n+1)]:pl-0"}`}
+                  >
+                    <dt className="text-[12px] text-ink/80">{k}</dt>
+                    <dd className="display text-[clamp(18px,5.6vw,26px)] md:text-[30px] font-bold leading-none tabular-nums">
+                      {v}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {quiet && previous && (
+                <p className="mt-3 text-[14px]">
+                  No goals yet in {seasonLabel(data.season)}. Last time out:{" "}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setParams({ season: String(previous.season) }, { preventScrollReset: true })
+                    }
+                    className="font-semibold text-blue-line underline-offset-4 hover:underline"
+                  >
+                    {previous.goals} goals and {pp(previous.ppa)} in {seasonLabel(previous.season)}
+                  </button>
+                  .
+                </p>
+              )}
+              {seasonIds.length > 1 && (
+                <label className="mt-4 inline-flex items-center gap-2 text-[13px] text-ink/80">
+                  Season
+                  <select
+                    value={data.season}
+                    onChange={(e) =>
+                      setParams({ season: e.target.value }, { preventScrollReset: true })
+                    }
+                    className="rounded-[var(--radius)] border border-ice-scratch bg-surface px-2 min-h-11 text-ink"
+                  >
+                    {seasonIds.map((id) => (
+                      <option key={id} value={id}>
+                        {seasonLabel(id)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
           </div>
         </div>
       </header>
@@ -258,8 +271,8 @@ export default function PlayerPage() {
             <GoalLog goals={data.goals} width={width} />
             {data.goals.length > 0 && (
               <p className="mt-2 max-w-[56ch] text-[13px] text-ink-soft">
-                One bar per goal, taller for higher magnitude; blue when it raised his team's
-                playoff odds. Select one to see everyone it moved.
+                Each bar is a goal. Blue bars raised his team’s playoff odds. Select a goal to see
+                how it changed the race.
               </p>
             )}
           </section>
@@ -323,18 +336,24 @@ export default function PlayerPage() {
                       : "-",
                   ],
                   !goalie && ["PPA plus/minus", s.on_ice_ppa != null ? pp(s.on_ice_ppa) : "-"],
-                  ["Penalty minutes", String(s.pim)],
+                  ["Penalty minutes", String(s.pim ?? "–")],
                   [
-                    `Penalties cost (${s.penalty_goals} PP goals)`,
+                    s.penalty_goals == null
+                      ? "Penalty cost"
+                      : `Penalty cost (${s.penalty_goals} PP goals)`,
                     s.penalties ? pp(s.penalty_ppa) : "-",
                   ],
                   !goalie && [
-                    `Drew ${s.drawn} ${s.drawn === 1 ? "penalty" : "penalties"}`,
+                    s.drawn == null
+                      ? "Penalties drawn"
+                      : `Drew ${s.drawn} ${s.drawn === 1 ? "penalty" : "penalties"}`,
                     s.drawn ? pp(s.drawn_ppa) : "-",
                   ],
-                  ["Giveaways / takeaways", `${s.giveaways} / ${s.takeaways}`],
+                  ["Giveaways / takeaways", `${s.giveaways ?? "–"} / ${s.takeaways ?? "–"}`],
                   [
-                    `Costly giveaways (${s.costly_giveaways})`,
+                    s.costly_giveaways == null
+                      ? "Costly giveaways"
+                      : `Costly giveaways (${s.costly_giveaways})`,
                     s.costly_giveaways ? pp(s.giveaway_ppa) : "-",
                   ],
                 ] as ([string, string] | false)[]
@@ -393,9 +412,7 @@ export default function PlayerPage() {
                     <td className="py-1.5">
                       <button
                         type="button"
-                        onClick={() =>
-                          setParams({ season: String(x.season) }, { preventScrollReset: true })
-                        }
+                        onClick={() => setParams({ season: String(x.season) })}
                         className={x.season === data.season ? "font-semibold" : "text-blue-line"}
                       >
                         {seasonLabel(x.season)}

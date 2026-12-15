@@ -18,7 +18,7 @@ const VIEWS = [
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
-// Secondary columns appear as the screen widens; the phone keeps team, points and odds.
+// On phones, stack the record below the team code to make room for odds.
 const COL = "hidden w-11 py-2 font-normal";
 const CELL = "hidden py-2.5 text-ink-soft";
 const NAMES: Record<string, string> = Object.fromEntries(TEAMS.map((t) => [t.abbrev, t.name]));
@@ -34,6 +34,7 @@ function Table({
   rank,
   cutAfter,
   markPosition = false,
+  heading: Heading = "h3",
 }: {
   title: string;
   rows: StandingsRow[];
@@ -43,27 +44,35 @@ function Table({
   cutAfter?: number;
   /** Where the line cannot be drawn (conference, league), mark each team in a spot. */
   markPosition?: boolean;
+  heading?: "h2" | "h3";
 }) {
   const myTeam = useMyTeam((s) => s.team);
   const id = `t-${title.replace(/\W+/g, "-")}`;
   return (
     <section aria-labelledby={id}>
-      <h3 id={id} className="display text-[24px] font-bold">
+      <Heading
+        id={id}
+        className={
+          Heading === "h2"
+            ? "display border-b border-ink pb-2 text-[30px] font-bold"
+            : "display text-[24px] font-bold"
+        }
+      >
         {title}
-      </h3>
-      <table className="mt-2 w-full text-[14px]">
+      </Heading>
+      <table aria-labelledby={id} className="mt-2 w-full text-[14px]">
         <thead>
           <tr className="border-b border-ice-scratch text-right text-[12px] text-ink-soft">
             <th className="w-8 py-2 text-left font-normal">
               <span className="sr-only">Rank</span>
             </th>
             <th className="py-2 text-left font-normal">Team</th>
-            <th className={`${COL} sm:table-cell`}>GP</th>
+            <th className="w-8 py-2 font-normal sm:w-11">GP</th>
             <th className={`${COL} sm:table-cell`}>W</th>
             <th className={`${COL} sm:table-cell`}>L</th>
             <th className={`${COL} sm:table-cell`}>OTL</th>
-            <th className="w-12 py-2 font-normal">Pts</th>
-            <th className={`${COL} lg:table-cell`}>
+            <th className="w-8 py-2 font-normal sm:w-12">Pts</th>
+            <th className="hidden w-16 py-2 font-normal lg:table-cell">
               <abbr title="Points percentage" className="no-underline">
                 P%
               </abbr>
@@ -71,7 +80,7 @@ function Table({
             <th className={`${COL} lg:table-cell`}>Diff</th>
             <th className="w-20 py-2 font-normal md:w-44">Playoffs</th>
             <th className={`${COL} w-16 md:table-cell`}>Division</th>
-            <th className={`${COL} w-16 md:table-cell`}>Cup</th>
+            <th className={`${COL} w-16 min-[360px]:table-cell`}>Cup</th>
           </tr>
         </thead>
         <tbody className="text-right tabular-nums">
@@ -82,7 +91,7 @@ function Table({
             return (
               <tr
                 key={r.team}
-                className={`border-b ${line ? "border-ink/60" : "border-ice-scratch"} ${r.team === myTeam ? "bg-surface font-semibold" : ""}`}
+                className={`border-b hover:bg-surface ${line ? "border-ink/60" : "border-ice-scratch"} ${r.team === myTeam ? "bg-surface font-semibold" : ""}`}
               >
                 <td className="py-2.5 text-left text-ink-soft">
                   {rank(r)}
@@ -113,7 +122,7 @@ function Table({
                     </span>
                   </Link>
                 </td>
-                <td className={`${CELL} sm:table-cell`}>{r.gp}</td>
+                <td className="py-2.5 text-ink-soft">{r.gp}</td>
                 <td className={`${CELL} sm:table-cell`}>{r.w}</td>
                 <td className={`${CELL} sm:table-cell`}>{r.l}</td>
                 <td className={`${CELL} sm:table-cell`}>{r.otl}</td>
@@ -135,11 +144,11 @@ function Table({
                         style={{ width: `${(o?.p_playoffs ?? 0) * 100}%` }}
                       />
                     </div>
-                    <span className="w-12">{pct(o?.p_playoffs)}</span>
+                    <span className="w-12">{pct(o?.p_playoffs) || "-"}</span>
                   </div>
                 </td>
-                <td className={`${CELL} md:table-cell`}>{pct(o?.p_division)}</td>
-                <td className={`${CELL} md:table-cell`}>{pct(o?.p_cup)}</td>
+                <td className={`${CELL} md:table-cell`}>{pct(o?.p_division) || "-"}</td>
+                <td className={`${CELL} min-[360px]:table-cell`}>{pct(o?.p_cup) || "-"}</td>
               </tr>
             );
           })}
@@ -233,10 +242,13 @@ export default function StandingsPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6 md:py-12">
       <h1 className="display text-[38px] font-extrabold leading-none sm:text-[60px]">Standings</h1>
       <p className="mt-3 max-w-[60ch] text-[15px] text-ink-soft">
-        Points, records, and each club&apos;s chance of making the playoffs and winning the Cup,
-        from the latest run of the season simulation.
+        Playoff and Stanley Cup odds come from the latest season simulation.
       </p>
-      <div role="tablist" aria-label="Standings view" className="mt-6 flex flex-wrap gap-1">
+      <div
+        role="tablist"
+        aria-label="Standings view"
+        className="mt-5 flex justify-between sm:justify-start sm:gap-1"
+      >
         {VIEWS.map((v) => (
           <button
             key={v.id}
@@ -249,7 +261,7 @@ export default function StandingsPage() {
                 preventScrollReset: true,
               })
             }
-            className={`min-h-[44px] rounded-[var(--radius)] px-3.5 text-[14px] ${view === v.id ? "bg-ink font-semibold text-ice" : "text-ink-soft hover:bg-ice-land hover:text-ink"}`}
+            className={`min-h-[44px] rounded-[var(--radius)] px-1.5 text-[13px] min-[375px]:px-3 min-[375px]:text-[14px] sm:px-3.5 ${view === v.id ? "bg-ink font-semibold text-ice" : "text-ink-soft hover:bg-ice-land hover:text-ink"}`}
           >
             {v.label}
           </button>
@@ -261,6 +273,7 @@ export default function StandingsPage() {
         <div className="mt-8">
           <Table
             title="League"
+            heading="h2"
             rows={[...st].sort(byRank("league_rank"))}
             odds={odds}
             rank={(r) => r.league_rank}
@@ -269,9 +282,22 @@ export default function StandingsPage() {
         </div>
       ) : (
         CONFERENCES.map((conf) => {
+          if (view === "conference")
+            return (
+              <div key={conf} className="mt-7">
+                <Table
+                  heading="h2"
+                  title={`${conf} Conference`}
+                  rows={st.filter((r) => r.conference === conf).sort(byRank("conference_rank"))}
+                  odds={odds}
+                  rank={(r) => r.conference_rank}
+                  markPosition
+                />
+              </div>
+            );
           const divisions = DIVISIONS.filter((d) => d.conference === conf);
           return (
-            <section key={conf} aria-labelledby={`conf-${conf}`} className="mt-10">
+            <section key={conf} aria-labelledby={`conf-${conf}`} className="mt-7">
               <h2
                 id={`conf-${conf}`}
                 className="display border-b border-ink pb-2 text-[30px] font-bold"
@@ -316,15 +342,6 @@ export default function StandingsPage() {
                       cutAfter={2}
                     />
                   </>
-                )}
-                {view === "conference" && (
-                  <Table
-                    title={`${conf} Conference`}
-                    rows={st.filter((r) => r.conference === conf).sort(byRank("conference_rank"))}
-                    odds={odds}
-                    rank={(r) => r.conference_rank}
-                    markPosition
-                  />
                 )}
               </div>
             </section>

@@ -26,7 +26,7 @@ export async function mockApi(page: Page): Promise<void> {
     "/api/players/8481540": fixture("player-8481540"),
     "/api/games/2026020007": fixture("game-2026020007"),
   };
-  await page.route("**/api/**", async (route) => {
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = routes[path];
     if (body === undefined)
@@ -37,20 +37,9 @@ export async function mockApi(page: Page): Promise<void> {
   await page.routeWebSocket("**/ws/live**", (ws) => ws.close());
 }
 
-export const test = base.extend<{ mocked: void; freshVisitor: boolean }>({
-  // Tests are returning visitors unless they opt in, so the first-visit
-  // walkthrough does not cover the page they are testing.
-  freshVisitor: [false, { option: true }],
+export const test = base.extend<{ mocked: void }>({
   mocked: [
-    async ({ page, freshVisitor }, use) => {
-      if (!freshVisitor)
-        await page.addInitScript(() => {
-          try {
-            localStorage.setItem("aftershock.tourSeen", "1");
-          } catch {
-            // Storage unavailable; the tour may open.
-          }
-        });
+    async ({ page }, use) => {
       await mockApi(page);
       await use();
     },

@@ -72,6 +72,7 @@ function NightSchedule({ date }: { date: string }) {
   const list = [...(games.data ?? [])].sort(
     (a, b) => Date.parse(a.start_utc) - Date.parse(b.start_utc),
   );
+  const finished = list.every((g) => FINISHED.has(g.state));
   const started = list.some((g) => g.state !== "FUT" && g.state !== "PRE");
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10 md:px-6">
@@ -81,16 +82,27 @@ function NightSchedule({ date }: { date: string }) {
       </div>
       {games.isLoading ? (
         <p className="mt-3 text-ink-soft">Loading the schedule</p>
+      ) : games.isError && !games.data ? (
+        <div className="mt-4">
+          <p>The schedule could not load.</p>
+          <button
+            type="button"
+            className="min-h-11 font-semibold text-blue-line underline"
+            onClick={() => void games.refetch()}
+          >
+            Try again
+          </button>
+        </div>
       ) : list.length === 0 ? (
-        <p className="mt-3 text-ink-soft">
-          No games this night. Every night since the start of 2024-25 has a replay.
-        </p>
+        <p className="mt-3 text-ink-soft">No games are listed for this date.</p>
       ) : (
         <>
           <p className="mt-3 text-ink-soft">
-            {started
-              ? "Games are under way. Follow them on the live map; the full replay appears here once every game is final."
-              : "The replay appears here once every game is final. Until then, the live map shows each goal as it happens."}
+            {finished
+              ? "All games are final. The replay is unavailable."
+              : started
+                ? "Follow the scores on the live map. The replay appears here once every game is final."
+                : "The replay appears here once every game is final. Until then, the live map shows each goal as it happens."}
           </p>
           <ul className="mt-6 divide-y divide-ice-scratch border-y border-ice-scratch">
             {list.map((g) => {
@@ -100,15 +112,15 @@ function NightSchedule({ date }: { date: string }) {
                 <li key={g.id}>
                   <Link
                     to={`/game/${g.id}`}
-                    className="grid grid-cols-[1fr_auto] items-center gap-x-4 py-5 hover:text-blue-line"
+                    className="grid grid-cols-[1fr_auto] items-center gap-x-2 py-4 hover:text-blue-line"
                   >
-                    <span className="display flex items-center gap-2 text-[26px] font-bold">
+                    <span className="display flex items-center gap-1 text-[21px] font-bold sm:gap-2 sm:text-[26px]">
                       <TeamLogo team={g.away} size={32} />
                       {g.away} <span className="text-[14px] font-normal text-ink-soft">at</span>{" "}
                       <TeamLogo team={g.home} size={32} />
                       {g.home}
                     </span>
-                    <span className="text-right tabular-nums">
+                    <span className="text-right text-[14px] tabular-nums sm:text-base">
                       {g.home_score != null && g.away_score != null
                         ? `${g.away_score}-${g.home_score}${FINISHED.has(g.state) ? " final" : ""}`
                         : localTime(g.start_utc)}
@@ -193,8 +205,7 @@ function NightReplay({ date }: { date: string }) {
   const [bundle, setBundle] = useState<ReplayBundleOut | null>(null);
   // Ask for a replay and recap only if the night has one; tonight's games and
   // future nights would otherwise log two failed requests on every visit.
-  const [y, m] = date.split("-").map(Number) as [number, number];
-  const season = m >= 8 ? y * 10000 + y + 1 : (y - 1) * 10000 + y;
+  const season = seasonOf(date);
   const nights = useNights(season);
   const known = nights.data?.some((n) => n.night_date === date);
   const recap = useRecap(date, known === true);
@@ -243,7 +254,7 @@ function NightReplay({ date }: { date: string }) {
           <div>
             <h1 className="display text-[38px] font-bold md:text-[48px]">{longDate(date)}</h1>
             <p className="mt-2 text-[14px] text-ink-soft">
-              Every goal, replayed, and the playoff odds it moved.
+              Replay the goals and track the change in playoff odds.
             </p>
           </div>
           <NightNav date={date} />

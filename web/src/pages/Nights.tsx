@@ -6,7 +6,7 @@ import { TeamLogo } from "../components/TeamLogo";
 import type { GameSummary, NightInfo } from "../api/types.gen";
 import { longDate } from "../lib/format";
 import { useDocumentMeta } from "../lib/meta";
-import { SEASONS, seasonLabel, seasonOf } from "../lib/season";
+import { SEASONS, seasonLabel } from "../lib/season";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -132,9 +132,11 @@ function LatestNight({ night }: { night: NightInfo }) {
           {night.n_tremors === 1 ? "goal" : "goals"}
         </p>
       </div>
-      <h3 className="display mt-5 max-w-[28ch] text-balance text-[28px] font-bold leading-[1.1] md:text-[32px]">
-        {recap.data?.headline ?? "Every goal. Every shift in the playoff race."}
-      </h3>
+      {recap.data?.headline && (
+        <h3 className="display mt-5 max-w-[28ch] text-balance text-[28px] font-bold leading-[1.1] md:text-[32px]">
+          {recap.data.headline}
+        </h3>
+      )}
       {lede && (
         <p className="mt-4 line-clamp-3 max-w-[62ch] text-[15px] leading-relaxed text-ink/80">
           {lede}
@@ -198,7 +200,7 @@ function LatestNight({ night }: { night: NightInfo }) {
 export default function NightsPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const season = Number(params.get("season")) || SEASONS[0]!;
+  const season = SEASONS.find((s) => s === Number(params.get("season"))) ?? SEASONS[0];
   const { data: nights = [], isLoading, isError, refetch } = useNights(season);
   const [jump, setJump] = useState("");
   useDocumentMeta("Every night", "Replay any night of the last three seasons, goal by goal.");
@@ -217,8 +219,7 @@ export default function NightsPage() {
             Every night
           </h1>
           <p className="mt-2 max-w-[52ch] text-[14px] text-ink-soft">
-            The nights that moved the playoff race. Rewind the goals and watch the shockwaves
-            unfold.
+            Choose a date for scores, game details and goal-by-goal replays.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-[13px]">
@@ -235,12 +236,10 @@ export default function NightsPage() {
             ))}
           </select>
           <form
-            className="flex items-center gap-2"
+            className="flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (!jump) return;
-              const s = seasonOf(jump);
-              if (s !== season) setParams({ season: String(s) });
               navigate(`/night/${jump}`);
             }}
           >
@@ -250,6 +249,7 @@ export default function NightsPage() {
             <input
               id="jump"
               type="date"
+              required
               value={jump}
               onChange={(e) => setJump(e.target.value)}
               className="min-h-[44px] rounded-[var(--radius)] border border-ice-scratch bg-surface px-2 text-ink"
@@ -275,14 +275,14 @@ export default function NightsPage() {
               The season's biggest nights
             </h2>
             <p className="mt-2 text-[13px] text-ink-soft">
-              Ranked by the goals' total seismic energy.
+              Ranked by the combined impact of every goal on playoff odds.
             </p>
             <ol className="mt-5 divide-y divide-ice-scratch">
               {top.map((n, i) => (
                 <li key={n.night_date}>
                   <Link
                     to={`/night/${n.night_date}`}
-                    className="group flex items-center gap-4 py-4"
+                    className="group flex items-center gap-4 py-2.5"
                   >
                     <span className="display w-5 text-[30px] font-bold text-ink-soft" aria-hidden>
                       {i + 1}

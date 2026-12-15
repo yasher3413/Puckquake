@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { motion, useReducedMotion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import { api, useStateQuery } from "../api/client";
-import { pct, pp } from "../lib/format";
+import { localTime, pct, pp } from "../lib/format";
 import { useDocumentMeta } from "../lib/meta";
 import {
   applyScenario,
@@ -47,7 +47,7 @@ const HOW: Record<string, string> = {
 /** A team code on the pick sheet; a pick is a pen ring around the winner. */
 function PickCode({ code, ringed }: { code: string; ringed: boolean }) {
   return (
-    <span className="relative inline-flex h-10 w-[6.5rem] items-center justify-center">
+    <span className="relative inline-flex h-10 w-full items-center justify-center">
       {ringed && (
         <svg
           aria-hidden
@@ -64,7 +64,7 @@ function PickCode({ code, ringed }: { code: string; ringed: boolean }) {
           />
         </svg>
       )}
-      <span className="display relative inline-flex items-center gap-1.5 text-[26px] font-bold leading-none">
+      <span className="display relative inline-flex items-center gap-1.5 text-[22px] min-[370px]:text-[26px] font-bold leading-none">
         <TeamLogo team={code} size={22} />
         {code}
       </span>
@@ -312,7 +312,7 @@ export default function WhatIfPage() {
             What-If Lab
           </h1>
           <p className="mt-2 max-w-[52ch] text-[15px] text-ink-soft">
-            Pick who wins the games ahead and see every team&apos;s playoff odds change.
+            Pick winners to see how playoff odds and the projected bracket change.
           </p>
           <p className="mt-2 flex flex-wrap gap-x-5 text-[13px]">
             <Link to="/method#use-whatif" className="font-semibold text-blue-line hover:underline">
@@ -329,11 +329,10 @@ export default function WhatIfPage() {
           )}
         </div>
         <div
-          className="text-right text-[13px] text-ink-soft"
+          className="empty:hidden text-right text-[13px] text-ink-soft"
           aria-live="polite"
           data-sim-ready={ms != null ? "" : undefined}
         >
-          {updating ? "Updating your forecast" : ""}
           {sim.error && (
             <div role="alert" className="mt-2 text-ink">
               The simulation could not finish.{" "}
@@ -445,7 +444,7 @@ export default function WhatIfPage() {
                 ? `${focus.team}: ${pct(focus.p_playoffs)} playoffs (${pp(focus.change)} from your picks)`
                 : pickCount && movers[0]
                   ? `Largest change: ${movers[0].team} ${pp(movers[0].change)}`
-                  : "This is the current forecast."}
+                  : "Pick a winner to update the odds."}
           </p>
         </div>
         {/* The buttons keep their own row on phones and stay put while the odds
@@ -489,7 +488,7 @@ export default function WhatIfPage() {
             <h2 className="display text-[30px] font-bold">Pick the results</h2>
           </div>
           <p className="mt-3 mb-5 text-[13px] text-ink-soft">
-            Tap a team to pick it. Tap again for an overtime or shootout win.
+            Tap a team to pick the winner. Tap again for OT or a shootout. Times are local.
           </p>
           {Object.keys(byDay).length === 0 && (
             <div className="border-y border-ice-scratch py-6">
@@ -516,7 +515,7 @@ export default function WhatIfPage() {
                   return (
                     <li
                       key={g.game_id}
-                      className="grid grid-cols-[6.5rem_1.5rem_6.5rem_1fr] items-center py-1.5"
+                      className="grid grid-cols-[5.5rem_1.25rem_5.5rem_1fr] min-[370px]:grid-cols-[6.5rem_1.5rem_6.5rem_1fr] items-center py-1.5"
                     >
                       {(["away", "home"] as const).map((side, k) => {
                         const code = side === "home" ? g.home : g.away;
@@ -561,7 +560,12 @@ export default function WhatIfPage() {
                             Live, {g.away} {live.away_score}-{live.home_score} {g.home}
                           </span>
                         ) : (
-                          `${fav} ${pct(Math.max(pHome, 1 - pHome), 0)} to win`
+                          <>
+                            <time dateTime={g.start_utc} className="block font-semibold text-ink">
+                              {localTime(g.start_utc)}
+                            </time>
+                            {fav} {pct(Math.max(pHome, 1 - pHome), 0)} to win
+                          </>
                         )}
                       </span>
                       {o && (
@@ -626,7 +630,7 @@ export default function WhatIfPage() {
               >
                 <option value="odds">Playoff odds</option>
                 <option value="change" disabled={pickCount === 0}>
-                  Biggest change{pickCount === 0 ? " (pick a game first)" : ""}
+                  Biggest change
                 </option>
               </select>
             </label>

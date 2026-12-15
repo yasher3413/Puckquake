@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router";
 import { useStateQuery, useTremor, isNotFound } from "../api/client";
 import { useWidth } from "../charts/useWidth";
-import { clock, magnitude, periodLabel, pp, pct } from "../lib/format";
+import { clock, longDate, magnitude, periodLabel, pp, pct } from "../lib/format";
 import { useDocumentMeta } from "../lib/meta";
 import { MiniMap } from "../map/MiniMap";
 import { Headshot } from "../components/Headshot";
@@ -61,11 +61,7 @@ export default function TremorPage() {
     own && (own.p_playoffs_after >= 0.95 || own.p_playoffs_after <= 0.05)
       ? own.p_playoffs_after
       : null;
-  const date = new Date(`${t.night_date}T12:00:00Z`).toLocaleDateString(undefined, {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+  const date = longDate(t.night_date);
   const wpBefore = t.wp_before.home_reg + t.wp_before.home_ot + t.wp_before.home_so;
   const wpAfter = t.wp_after.home_reg + t.wp_after.home_ot + t.wp_after.home_so;
   const scoringHome = t.team === t.home;
@@ -74,13 +70,16 @@ export default function TremorPage() {
       <div className="grid gap-8 md:grid-cols-[1fr_1.1fr]">
         <div>
           <p className="text-[13px] text-ink-soft">
-            {date},{" "}
+            <Link to={`/night/${t.night_date}`} className="underline underline-offset-2">
+              {date}
+            </Link>
+            {" · "}
             <Link to={`/game/${t.game_id}`} className="underline underline-offset-2">
               {t.away} at {t.home}
             </Link>
           </p>
           <div className="mt-3 flex items-end gap-4">
-            <div className="display text-[120px] font-extrabold leading-[0.8] text-goal">
+            <div className="display text-[80px] sm:text-[96px] font-extrabold leading-[0.8] text-goal">
               {magnitude(t.magnitude)}
             </div>
             <div className="pb-2 text-[13px] text-ink-soft">
@@ -118,12 +117,19 @@ export default function TremorPage() {
               </Link>
             </span>
           </h1>
-          <p className="mt-1 text-[15px]">
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-3 text-[15px]">
             {t.shootout
               ? "Shootout winner"
               : `${periodLabel(t.period, t.period_type).replace(/^(1st|2nd|3rd)$/, "$1 period")}, ${clock(t.t_period_s)}`}
-            . {t.away} {t.score_before.away}-{t.score_before.home} {t.home} became {t.away}{" "}
-            {t.score_after.away}-{t.score_after.home} {t.home}.
+            <strong className="tabular-nums">
+              {t.away} {t.score_before.away}–{t.score_before.home} {t.home}
+              {!t.overturned && (
+                <>
+                  {" "}
+                  → {t.away} {t.score_after.away}–{t.score_after.home} {t.home}
+                </>
+              )}
+            </strong>
           </p>
           {t.assists.length > 0 && (
             <p className="text-[14px] text-ink-soft">
@@ -147,7 +153,7 @@ export default function TremorPage() {
               {pct(scoringHome ? wpBefore : 1 - wpBefore)} to{" "}
               {pct(scoringHome ? wpAfter : 1 - wpAfter)}
             </dd>
-            <dt className="text-ink-soft">Playoff Probability Added</dt>
+            <dt className="text-ink-soft">Playoff odds change</dt>
             <dd className="text-right tabular-nums">
               {pp(t.ppa)}
               {Math.abs(t.ppa) < 0.005 && settled != null && (
@@ -161,7 +167,7 @@ export default function TremorPage() {
                 </span>
               )}
             </dd>
-            <dt className="text-ink-soft">Cup Probability Added</dt>
+            <dt className="text-ink-soft">Cup odds change</dt>
             <dd className="text-right tabular-nums">{pp(t.cpa, 2)}</dd>
             <dt className="text-ink-soft">Total shift across the league</dt>
             <dd className="text-right tabular-nums">{pp(t.total_shift, 1).replace("+", "")}</dd>
@@ -176,10 +182,11 @@ export default function TremorPage() {
       </div>
       <section className="mt-8 border-t border-ice-scratch pt-4" aria-labelledby="deltas-h">
         <h2 id="deltas-h" className="display text-[30px] font-bold">
-          Who it moved
+          Playoff odds by team
         </h2>
         <p className="text-[13px] text-ink-soft">
-          Change in playoff odds, in percentage points, and the odds right after.
+          Each bar shows the change in percentage points. The last column shows the odds after the
+          goal.
         </p>
         <ul className="mt-3 grid gap-y-1 text-[13px] md:grid-cols-2 md:gap-x-10">
           {moved.map((d) => (

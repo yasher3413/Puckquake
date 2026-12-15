@@ -271,3 +271,19 @@ test("the nav and the What-If Lab link here", async ({ page }) => {
     page.getByRole("navigation").getByRole("link", { name: "Roster Lab" }),
   ).toBeVisible();
 });
+
+test("a missing roster can be retried without losing the other team", async ({ page }) => {
+  await mockRoster(page);
+  await page.route(
+    "**/api/roster-lab/teams/TOR",
+    (route) => route.fulfill({ status: 503, json: {} }),
+    { times: 1 },
+  );
+  await page.goto("/roster-lab?teams=TOR,VAN");
+  const card = page.getByTestId("card-TOR");
+  await expect(card.getByRole("alert")).toContainText("TOR roster unavailable");
+  await expect(card.getByText("Loading the roster")).toHaveCount(0);
+  await card.getByRole("button", { name: "Retry roster" }).click();
+  await expect(card.getByRole("button", { name: "Add a TOR player to the trade" })).toBeVisible();
+  await expect(page.getByLabel("Trade partner", { exact: true })).toHaveValue("VAN");
+});

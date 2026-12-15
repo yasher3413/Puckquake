@@ -16,7 +16,7 @@ import { PageLoading } from "../components/PageLoading";
 import { usePhoneFold } from "../components/PhoneFold";
 import { PageMessage, Unreachable } from "../components/PageMessage";
 import { teamTickColor } from "../lib/teamColor";
-import { useDarkScheme } from "../lib/useMedia";
+import { useDarkScheme, useMedia } from "../lib/useMedia";
 
 const SEED_LABELS: Record<string, string> = {
   div1: "1st in division",
@@ -132,7 +132,7 @@ function Section({
 }) {
   return (
     <section aria-labelledby={id} className="pt-10 pb-2">
-      <h2 id={id} className="display mb-4 text-[30px] font-bold">
+      <h2 id={id} className="display scroll-mt-4 mb-4 text-[30px] font-bold">
         {title}
       </h2>
       {children}
@@ -146,6 +146,8 @@ export default function TeamPage() {
   const league = useStateQuery();
   const row = league.data?.standings.find((r) => r.team === abbrev);
   const dark = useDarkScheme();
+  const phone = useMedia("(width < 40rem)");
+  const twoColumns = useMedia("(width >= 48rem)");
   const [ref, width] = useWidth<HTMLDivElement>(720);
   const { team: myTeam, setTeam } = useMyTeam();
   // On phones each list starts with its top few.
@@ -214,94 +216,111 @@ export default function TeamPage() {
           borderTop: `3px solid ${teamTickColor(t.color_primary, t.color_secondary, dark)}`,
         }}
       >
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:flex-row sm:items-center md:px-6">
+        <div className="mx-auto grid max-w-6xl grid-cols-[auto_1fr] items-center gap-x-3 px-4 py-4 sm:flex sm:gap-6 sm:py-8 md:px-6">
           <TeamRing
+            size={phone ? 140 : 200}
             code={abbrev}
             odds={o?.p_playoffs ?? null}
             color={teamTickColor(t.color_primary, t.color_secondary, dark)}
           />
-          <div className="min-w-0 flex-1">
-            <h1 className="display text-[38px] font-extrabold leading-[0.95] md:text-[60px]">
-              {t.name}
-            </h1>
-            <p className="mt-2 text-[14px] text-ink/80">
-              {t.division} Division, {t.conference} Conference. Home ice: {t.arena}.
-            </p>
-            {(() => {
-              const diff = row ? row.gf - row.ga : 0;
-              const cells: [string, string, string | null][] = [
-                ...(row && row.gp > 0
-                  ? ([
-                      [
-                        "Record",
-                        `${row.w}-${row.l}-${row.otl}`,
-                        `${row.points} pts in ${row.gp} games`,
-                      ],
-                      [
-                        t.division,
-                        ordinal(row.division_rank),
-                        row.wildcard_rank != null && row.division_rank > 3
-                          ? `${ordinal(row.wildcard_rank)} in the wild-card race`
-                          : "in a playoff spot",
-                      ],
-                      [
-                        "Goal differential",
-                        `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${Math.abs(diff)}`,
-                        `${row.gf} for, ${row.ga} against`,
-                      ],
-                    ] as [string, string, string | null][])
-                  : []),
-                ...(o
-                  ? ([
-                      ["Division title", pct(o.p_division), null],
-                      ["Stanley Cup", pct(o.p_cup), null],
-                      ["Projected points", String(Math.round(o.exp_points)), null],
-                    ] as [string, string, string | null][])
-                  : []),
-              ];
-              if (!cells.length) return null;
-              return (
-                <dl className="mt-5 grid max-w-2xl grid-cols-3 border-y border-ice-scratch [&>*:nth-child(n+4)]:border-t [&>*:nth-child(n+4)]:border-ice-scratch [&>*:not(:nth-child(3n+1))]:border-l [&>*:not(:nth-child(3n+1))]:border-ice-scratch">
-                  {cells.map(([k, v, sub]) => (
-                    <div key={k} className="py-2 pl-3 pr-2 [&:nth-child(3n+1)]:pl-0">
-                      <dt className="text-[12px] text-ink/80">{k}</dt>
-                      <dd className="display text-[30px] font-bold leading-none tabular-nums">
-                        {v}
-                      </dd>
-                      {sub && (
-                        <dd className="mt-1 text-[12px] leading-snug text-ink/80 tabular-nums">
-                          {sub}
+          <div className="contents sm:block sm:min-w-0 sm:flex-1">
+            <div>
+              <h1 className="display text-[32px] sm:text-[38px] font-extrabold leading-[0.95] md:text-[60px]">
+                {t.name}
+              </h1>
+              <p className="mt-2 text-[13px] text-ink/80 sm:text-[14px]">
+                {t.division} Division · {t.conference} Conference
+                <br />
+                {t.arena}
+              </p>
+            </div>
+            <div className="col-span-2">
+              {(() => {
+                const diff = row ? row.gf - row.ga : 0;
+                const cells: [string, string, string | null][] = [
+                  ...(row && row.gp > 0
+                    ? ([
+                        [
+                          "Record",
+                          `${row.w}-${row.l}-${row.otl}`,
+                          `${row.points} ${row.points === 1 ? "pt" : "pts"} in ${row.gp} ${row.gp === 1 ? "game" : "games"}`,
+                        ],
+                        [
+                          t.division,
+                          ordinal(row.division_rank),
+                          row.wildcard_rank != null && row.division_rank > 3
+                            ? `${ordinal(row.wildcard_rank)} in the wild-card race`
+                            : "in a playoff spot",
+                        ],
+                        [
+                          "Goal differential",
+                          `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${Math.abs(diff)}`,
+                          `${row.gf} for, ${row.ga} against`,
+                        ],
+                      ] as [string, string, string | null][])
+                    : []),
+                  ...(o
+                    ? ([
+                        ["Division title", pct(o.p_division), null],
+                        ["Stanley Cup", pct(o.p_cup), null],
+                        ["Projected points", String(Math.round(o.exp_points)), null],
+                      ] as [string, string, string | null][])
+                    : []),
+                ];
+                if (!cells.length) return null;
+                return (
+                  <dl className="mt-5 grid max-w-2xl grid-cols-3 border-y border-ice-scratch [&>*:nth-child(n+4)]:border-t [&>*:nth-child(n+4)]:border-ice-scratch [&>*:not(:nth-child(3n+1))]:border-l [&>*:not(:nth-child(3n+1))]:border-ice-scratch">
+                    {cells.map(([k, v, sub]) => (
+                      <div key={k} className="py-2 pl-3 pr-2 [&:nth-child(3n+1)]:pl-0">
+                        <dt className="text-[12px] text-ink/80">{k}</dt>
+                        <dd className="display text-[30px] font-bold leading-none tabular-nums">
+                          {v}
                         </dd>
-                      )}
-                    </div>
-                  ))}
-                </dl>
-              );
-            })()}
-            {cutLine && <p className="mt-3 max-w-2xl text-[15px] font-semibold">{cutLine}</p>}
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
-              {status && <span className="font-semibold">{status}</span>}
-              <button
-                type="button"
-                onClick={() => setTeam(myTeam === abbrev ? null : abbrev)}
-                className="min-h-[44px] font-semibold text-blue-line"
-              >
-                {myTeam === abbrev ? "This is my team" : "Make this my team"}
-              </button>
-              <Link
-                to={`/roster-lab?team=${abbrev}`}
-                className="min-h-[44px] content-center font-semibold text-blue-line"
-              >
-                Try a trade
-              </Link>
-              <Alerts team={abbrev} />
+                        {sub && (
+                          <dd className="mt-1 text-[12px] leading-snug text-ink/80 tabular-nums">
+                            {sub}
+                          </dd>
+                        )}
+                      </div>
+                    ))}
+                  </dl>
+                );
+              })()}
+              {cutLine && <p className="mt-3 max-w-2xl text-[15px] font-semibold">{cutLine}</p>}
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+                {status && <span className="font-semibold">{status}</span>}
+                <button
+                  type="button"
+                  aria-pressed={myTeam === abbrev}
+                  onClick={() => setTeam(myTeam === abbrev ? null : abbrev)}
+                  className="min-h-[44px] font-semibold text-blue-line"
+                >
+                  {myTeam === abbrev ? "This is my team" : "Make this my team"}
+                </button>
+                <Link
+                  to={`/roster-lab?team=${abbrev}`}
+                  className="min-h-[44px] content-center font-semibold text-blue-line"
+                >
+                  Try a trade
+                </Link>
+                <Alerts team={abbrev} />
+              </div>
             </div>
           </div>
         </div>
       </header>
 
       <div className="mx-auto w-full max-w-6xl px-4 pb-12 md:px-6">
-        <div ref={ref} className="mt-6">
+        <nav
+          aria-label="Team sections"
+          className="flex flex-wrap gap-x-5 border-b border-ice-scratch text-[14px] font-semibold text-blue-line [&_a]:content-center [&_a]:min-h-11 [&_a:hover]:underline"
+        >
+          <a href="#sched-h">Schedule</a>
+          <a href="#root-h">Rooting guide</a>
+          <a href="#ppa-h">Players</a>
+          <Link to="/standings">Standings</Link>
+        </nav>
+        <div ref={ref}>
           <Section title="Odds over the season" id="hist-h">
             <SeasonSeismogram
               width={width}
@@ -311,10 +330,8 @@ export default function TeamPage() {
             />
             {toSeries("p_playoffs").length > 0 && (
               <p className="mt-2 max-w-[56ch] text-[13px] text-ink-soft">
-                The trace is {t.name} playoff odds. Spikes are the season's biggest goals: up and
-                blue for them, down and red against them, longer for higher magnitude. A label is
-                the biggest magnitude in a cluster; "+2" means two more goals beside it. Select one
-                to see everyone it moved.
+                Blue spikes mark goals that helped {abbrev}. Red spikes hurt their chances. Taller
+                spikes mean bigger swings across the league. Select a spike for the full breakdown.
                 {toSeries("p_playoffs").some(
                   (p, i, all) =>
                     i > 0 && MODEL_CHANGES.some((c) => c.at > all[i - 1]!.t && c.at <= p.t),
@@ -327,50 +344,55 @@ export default function TeamPage() {
           <div className="grid gap-x-10 md:grid-cols-2">
             {(data.recent ?? []).length > 0 && <Recent games={data.recent} />}
             <Section title="Coming up" id="sched-h">
-              <table className="w-full text-[14px]">
-                <thead className="text-left text-[12px] text-ink-soft">
-                  <tr>
-                    <th className="font-normal">Game</th>
-                    <th className="text-right font-normal">Win</th>
-                    <th className="w-24 font-normal">
-                      <span className="sr-only">Difficulty</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.remaining.slice(0, 12).map((g, i) => (
-                    <tr
-                      key={g.game_id}
-                      className={`border-t border-ice-scratch ${schedFold.item(i)}`}
-                    >
-                      <td className="py-1.5">
-                        <Link to={`/game/${g.game_id}`} className="hover:underline">
-                          {g.home ? "vs" : "at"} {g.opponent}
-                        </Link>{" "}
-                        <span className="text-ink-soft">
-                          {new Date(g.start_utc).toLocaleDateString(undefined, {
-                            month: "short",
-                            day: "numeric",
-                          })}
-                        </span>
-                      </td>
-                      <td className="text-right tabular-nums">{pct(g.p_win, 0)}</td>
-                      <td className="pl-3">
-                        <div
-                          className="h-1.5 rounded-full bg-ice-scratch"
-                          role="img"
-                          aria-label={`Win probability ${pct(g.p_win)}`}
-                        >
-                          <div
-                            className="h-full rounded-full bg-ink"
-                            style={{ width: `${g.p_win * 100}%` }}
-                          />
-                        </div>
-                      </td>
+              {data.remaining.length === 0 ? (
+                <p className="text-[14px] text-ink-soft">No upcoming games on the schedule.</p>
+              ) : (
+                <table className="w-full text-[14px]">
+                  <thead className="text-left text-[12px] text-ink-soft">
+                    <tr>
+                      <th className="font-normal">Game</th>
+                      <th className="text-right font-normal">Win</th>
+                      <th className="w-24 font-normal">
+                        <span className="sr-only">Difficulty</span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {data.remaining.slice(0, 12).map((g, i) => (
+                      <tr
+                        key={g.game_id}
+                        className={`border-t border-ice-scratch ${schedFold.item(i)}`}
+                      >
+                        <td className="py-1.5">
+                          <Link to={`/game/${g.game_id}`} className="hover:underline">
+                            {g.home ? "vs" : "at"} {g.opponent}
+                          </Link>{" "}
+                          <span className="text-ink-soft">
+                            {new Date(g.start_utc).toLocaleDateString(undefined, {
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </span>{" "}
+                          <time dateTime={g.start_utc}>{localTime(g.start_utc)}</time>
+                        </td>
+                        <td className="text-right tabular-nums">{pct(g.p_win, 0)}</td>
+                        <td className="pl-3">
+                          <div
+                            className="h-1.5 rounded-full bg-ice-scratch"
+                            role="img"
+                            aria-label={`Win probability ${pct(g.p_win)}`}
+                          >
+                            <div
+                              className="h-full rounded-full bg-ink"
+                              style={{ width: `${g.p_win * 100}%` }}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
               {schedFold.more(Math.min(data.remaining.length, 12), "games")}
             </Section>
           </div>
@@ -388,12 +410,19 @@ export default function TeamPage() {
                     <li key={r.game_id} className={`py-2 text-[14px] ${rootFold.item(i)}`}>
                       <div className="flex items-baseline justify-between gap-2">
                         <span>
-                          Root for <strong>{r.root_for}</strong>{" "}
+                          <Link
+                            to={`/game/${r.game_id}`}
+                            className="font-semibold text-blue-line hover:underline"
+                          >
+                            {r.away} at {r.home}
+                          </Link>{" "}
                           <span className="text-ink-soft">
-                            ({r.away} at {r.home}, {localTime(r.start_utc, { weekday: "short" })})
+                            {localTime(r.start_utc, { weekday: "short" })}
                           </span>
                         </span>
-                        <span className="tabular-nums">{pp(Math.abs(r.impact))}</span>
+                        <span className="whitespace-nowrap tabular-nums">
+                          {pp(Math.abs(r.impact))}
+                        </span>
                       </div>
                       <div className="text-[12px] text-ink-soft">
                         Best: {outcomeText(r, r.best_outcome)}. Worst:{" "}
@@ -405,16 +434,22 @@ export default function TeamPage() {
                 {rootFold.more(Math.min(others.length, 10), "games")}
                 {own.length > 0 && (
                   <div>
-                    <h3 className="mb-1 text-[13px] font-semibold text-ink-soft">
-                      Their own games
-                    </h3>
+                    <h3 className="mb-1 text-[13px] font-semibold text-ink-soft">{abbrev} games</h3>
                     <ul className="divide-y divide-ice-scratch">
                       {own.map((r) => (
                         <li key={r.game_id} className="flex justify-between py-2 text-[14px]">
                           <span>
-                            {r.away} at {r.home}, {localTime(r.start_utc, { weekday: "short" })}
+                            <Link
+                              to={`/game/${r.game_id}`}
+                              className="font-semibold text-blue-line hover:underline"
+                            >
+                              {r.away} at {r.home}
+                            </Link>{" "}
+                            {localTime(r.start_utc, { weekday: "short" })}
                           </span>
-                          <span className="tabular-nums">{pp(Math.abs(r.impact))} swing</span>
+                          <span className="whitespace-nowrap tabular-nums">
+                            {pp(Math.abs(r.impact))} swing
+                          </span>
                         </li>
                       ))}
                     </ul>
@@ -457,7 +492,7 @@ export default function TeamPage() {
             <Section title="Final points, simulated" id="pts-h">
               <Bars
                 data={hist}
-                width={Math.min(width, 460)}
+                width={Math.min(twoColumns ? (width - 40) / 2 : width, 460)}
                 ariaLabel="Distribution of final points"
                 showEvery={5}
                 formatValue={(v) => pct(v)}
@@ -466,7 +501,7 @@ export default function TeamPage() {
             <Section title="Where they finish" id="seed-h">
               <Bars
                 data={seeds}
-                width={Math.min(width, 460)}
+                width={Math.min(twoColumns ? (width - 40) / 2 : width, 460)}
                 ariaLabel="Distribution of playoff seed"
                 formatValue={(v) => pct(v, 0)}
               />

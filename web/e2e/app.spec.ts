@@ -3,7 +3,7 @@ import { expect, fixture, test } from "./fixtures";
 test("demo mode replays a night and a tremor lands within 30 seconds at 60x", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("October 16, replayed");
-  await expect(page.getByText("No games are on, so the map is replaying")).toBeVisible();
+  await expect(page.getByText("No games live. You're watching a replay.")).toBeVisible();
   await expect(page.getByTestId("map").locator("canvas")).toBeVisible();
   await page.getByRole("button", { name: "60x" }).click();
   await expect(page.locator('[aria-label^="Open tremor"]').first()).toBeAttached({

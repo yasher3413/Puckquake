@@ -230,7 +230,6 @@ export default function RosterLabPage() {
     .map(problem)
     .find((p) => p?.offseason);
   const runProblem = submitted === encoded ? problem(run.error) : null;
-  const rosterProblem = rosters.map((r) => problem(r.error)).find((p) => p && !p.offseason);
 
   // Changed teams in the cards' order, then any other.
   const order = (t: string) => (teams.includes(t) ? teams.indexOf(t) : teams.length);
@@ -275,9 +274,12 @@ export default function RosterLabPage() {
         <BetaTag className="ml-3 align-[0.6em] text-[13px]" />
       </h1>
       <p className="mt-2 max-w-[62ch] text-[14px] text-ink-soft">
-        Build a trade between two teams, or take a player out for a few weeks, then see how the rest
-        of the season changes. Each run plays the season 10,000 times before and after.{" "}
-        <Link to="/what-if" className="font-semibold text-blue-line hover:underline">
+        See how a trade or injury changes playoff and Cup odds across 10,000 simulations before and
+        after each move.
+        <Link
+          to="/what-if"
+          className="mt-2 block text-[13px] font-semibold text-blue-line hover:underline"
+        >
           Pick game results in the What-If Lab
         </Link>
       </p>
@@ -286,9 +288,16 @@ export default function RosterLabPage() {
           That shared trade could not be found. Make your own below.
         </p>
       )}
-      {rosterProblem && (
-        <p role="alert" className="mt-3 text-[14px] font-semibold">
-          {rosterProblem.text}
+      {state.isError && !state.data && (
+        <p role="alert" className="mt-3 text-[14px]">
+          Couldn’t load the team list.{" "}
+          <button
+            type="button"
+            className="min-h-[44px] font-semibold text-blue-line underline"
+            onClick={() => void state.refetch()}
+          >
+            Retry
+          </button>
         </p>
       )}
 
@@ -307,6 +316,8 @@ export default function RosterLabPage() {
               partner={partner}
               allTeams={allTeams}
               onTeam={(t) => setTeam(i, t)}
+              rosterError={problem(rosters[i]?.error)}
+              retry={() => void rosters[i]?.refetch()}
               data={team ? rosterBy[team] : undefined}
               moves={moves}
               players={players}
@@ -317,7 +328,7 @@ export default function RosterLabPage() {
             card
           ) : (
             <div key="partner" className="contents">
-              <div className="flex items-center justify-center text-ink-soft lg:pt-6">
+              <div className="flex items-center justify-center text-ink-soft lg:pt-8">
                 <span className="rotate-90 lg:rotate-0">
                   <Icon d={SWAP} size={28} />
                 </span>
@@ -330,61 +341,68 @@ export default function RosterLabPage() {
       {teams.length === 0 && !sharedId && allTeams.length > 0 && (
         <TeamGrid teams={allTeams} myTeam={myTeam} onPick={(t) => setTeam(0, t)} />
       )}
-      <p className="mt-3 max-w-[72ch] text-[12px] text-ink-soft">
-        Worth is a player&apos;s goal difference for his team over its remaining games. Players out
-        of the lineup lately can&apos;t be moved: the forecast already plays without them.
-      </p>
-
-      <div className="mt-6 flex flex-wrap items-center gap-3 border-y-2 border-ink py-4">
-        <div className="min-w-0 flex-1 basis-[18rem]" aria-live="polite">
-          <p className="text-[15px] font-semibold">
-            {moves.length ? words : "No moves yet. Add a player to start a trade."}
+      {(teams.length > 0 || moves.length > 0) && (
+        <>
+          <p className="mt-3 max-w-[72ch] text-[13px] text-ink-soft">
+            Worth is a player&apos;s goal difference for his team over its remaining games. Players
+            out of the lineup lately can&apos;t be moved: the forecast already plays without them.
           </p>
-          {runProblem && (
-            <p role="alert" className="mt-1 text-[14px]">
-              <span className="font-semibold down">{runProblem.text}</span>{" "}
-              {runProblem.retry && (
-                <button
-                  type="button"
-                  onClick={() => void run.refetch()}
-                  className="min-h-[44px] font-semibold text-blue-line underline"
-                >
-                  Try again
-                </button>
-              )}
-            </p>
-          )}
-        </div>
-        <div className="flex w-full gap-2 sm:w-auto">
-          <button
-            type="button"
-            disabled={moves.length === 0 || (upToDate && !updating && !!result) || updating}
-            onClick={submit}
-            className={`inline-flex min-h-[48px] flex-1 items-center justify-center rounded-[var(--radius)] px-6 text-[15px] font-semibold disabled:cursor-default sm:flex-none ${
-              updating
-                ? "bg-ink text-ice opacity-70"
-                : "bg-ink text-ice hover:bg-blue-line hover:text-surface disabled:bg-transparent disabled:text-ink-soft disabled:ring-1 disabled:ring-ice-scratch disabled:ring-inset"
-            }`}
-          >
-            {updating ? "Running the season" : upToDate && result ? "Results below" : "See results"}
-          </button>
-          <button
-            type="button"
-            disabled={moves.length === 0}
-            onClick={() => {
-              setMoves([]);
-              setSubmitted("");
-            }}
-            className="min-h-[48px] shrink-0 rounded-[var(--radius)] border border-ice-scratch px-4 text-[14px] font-semibold disabled:opacity-50"
-          >
-            Reset
-          </button>
-          {result && !stale && (
-            <ShareMenu spec={rosterShare(result)} disabled={updating} compact={compact} />
-          )}
-        </div>
-      </div>
 
+          <div className="mt-6 flex flex-wrap items-center gap-3 border-y-2 border-ink py-4">
+            <div className="min-w-0 flex-1 basis-[18rem]" aria-live="polite">
+              <p className="text-[15px] font-semibold">
+                {moves.length ? words : "No moves yet. Add a player to start a trade."}
+              </p>
+              {runProblem && (
+                <p role="alert" className="mt-1 text-[14px]">
+                  <span className="font-semibold down">{runProblem.text}</span>{" "}
+                  {runProblem.retry && (
+                    <button
+                      type="button"
+                      onClick={() => void run.refetch()}
+                      className="min-h-[44px] font-semibold text-blue-line underline"
+                    >
+                      Try again
+                    </button>
+                  )}
+                </p>
+              )}
+            </div>
+            <div className="flex w-full gap-2 sm:w-auto">
+              <button
+                type="button"
+                disabled={moves.length === 0 || (upToDate && !updating && !!result) || updating}
+                onClick={submit}
+                className={`inline-flex min-h-[48px] flex-1 items-center justify-center rounded-[var(--radius)] px-6 text-[15px] font-semibold disabled:cursor-default sm:flex-none ${
+                  updating
+                    ? "bg-ink text-ice opacity-70"
+                    : "bg-ink text-ice hover:bg-blue-line hover:text-surface disabled:bg-transparent disabled:text-ink-soft disabled:ring-1 disabled:ring-ice-scratch disabled:ring-inset"
+                }`}
+              >
+                {updating
+                  ? "Running the season"
+                  : upToDate && result
+                    ? "Results below"
+                    : "See results"}
+              </button>
+              <button
+                type="button"
+                disabled={moves.length === 0}
+                onClick={() => {
+                  setMoves([]);
+                  setSubmitted("");
+                }}
+                className="min-h-[48px] shrink-0 rounded-[var(--radius)] border border-ice-scratch px-4 text-[14px] font-semibold disabled:opacity-50"
+              >
+                Reset
+              </button>
+              {result && !stale && (
+                <ShareMenu spec={rosterShare(result)} disabled={updating} compact={compact} />
+              )}
+            </div>
+          </div>
+        </>
+      )}
       {result && (
         <section ref={resultsTop} aria-label="Odds before and after" className="scroll-mt-24 pt-8">
           <div className="flex flex-wrap items-end justify-between gap-2 border-b-2 border-ink pb-3">
@@ -408,6 +426,8 @@ function TradeCard({
   partner,
   allTeams,
   onTeam,
+  rosterError,
+  retry,
   data,
   moves,
   players,
@@ -418,6 +438,8 @@ function TradeCard({
   partner: string | null;
   allTeams: { abbrev: string; name: string }[];
   onTeam: (abbrev: string) => void;
+  rosterError: ReturnType<typeof problem>;
+  retry: () => void;
   data: RosterTeamResponse | undefined;
   moves: Move[];
   players: Record<number, PlayerInfo>;
@@ -434,7 +456,9 @@ function TradeCard({
   return (
     <div
       data-testid={team ? `card-${team}` : undefined}
-      className="rounded-[var(--radius)] border border-ice-scratch bg-surface p-4 sm:p-5"
+      className={
+        team ? "rounded-[var(--radius)] border border-ice-scratch bg-surface p-4 sm:p-5" : "lg:py-5"
+      }
     >
       <label className="flex items-center gap-3">
         <span className="sr-only">{label}</span>
@@ -458,14 +482,27 @@ function TradeCard({
         </select>
       </label>
 
-      {!team && (
-        <p className="mt-4 text-[13px] text-ink-soft">
-          {slot === 0
-            ? "Choose a team to start."
-            : "Choose a second team to trade with. Without one you can still take players out."}
-        </p>
+      {!team && partner && (
+        <p className="mt-3 text-[13px] text-ink-soft">For injuries, you only need one team.</p>
       )}
-      {team && !data && <p className="mt-4 text-[13px] text-ink-soft">Loading the roster</p>}
+      {team &&
+        !data &&
+        (rosterError ? (
+          <p role="alert" className="mt-3 text-[14px]">
+            {team} roster unavailable. {rosterError.text}{" "}
+            {rosterError.retry && (
+              <button
+                type="button"
+                onClick={retry}
+                className="min-h-[44px] font-semibold text-blue-line underline"
+              >
+                Retry roster
+              </button>
+            )}
+          </p>
+        ) : (
+          <p className="mt-4 text-[13px] text-ink-soft">Loading the roster</p>
+        ))}
       {team && data && (
         <>
           <h3 className="mt-5 text-[13px] font-semibold text-ink-soft">
@@ -923,8 +960,8 @@ function TeamGrid({
 }) {
   return (
     <section aria-labelledby="pick-team-h" className="mt-6">
-      <h2 id="pick-team-h" className="text-[15px] font-semibold">
-        Or tap a team to start
+      <h2 id="pick-team-h" className="display border-b-2 border-ink pb-2 text-[26px] font-bold">
+        Teams by division
       </h2>
       <div className="mt-3 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
         {DIVISIONS.map((d) => (
@@ -939,9 +976,9 @@ function TeamGrid({
                       type="button"
                       onClick={() => onPick(t.abbrev)}
                       title={t.name}
-                      className={`flex min-h-[44px] w-full items-center gap-2 rounded-[var(--radius)] px-2 hover:bg-ice-land ${t.abbrev === myTeam ? "ring-1 ring-ink ring-inset" : ""}`}
+                      className={`flex min-h-[44px] w-full items-center justify-center gap-1 rounded-[var(--radius)] hover:bg-ice-land lg:justify-start lg:gap-2 lg:px-2 ${t.abbrev === myTeam ? "ring-1 ring-ink ring-inset" : ""}`}
                     >
-                      <TeamLogo team={t.abbrev} size={24} />
+                      <TeamLogo team={t.abbrev} size={32} />
                       <span className="display text-[17px] font-bold">{t.abbrev}</span>
                       <span className="sr-only">{t.name}</span>
                     </button>

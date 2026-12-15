@@ -108,3 +108,21 @@ test("a row opens its player, and its team code opens the team", async ({ page }
   await page.mouse.click(box.x + box.width - 20, box.y + box.height / 2);
   await expect(page).toHaveURL(/\/player\/102/);
 });
+
+test("search matches accents, team names and team codes", async ({ page }) => {
+  await page.route("**/api/leaders/ppa?**", (route) =>
+    route.fulfill({
+      json: {
+        kind: "skater",
+        season: 20262027,
+        rows: [...rows.slice(0, 2), { ...rows[24], player: { id: 124, name: "Juraj Slafkovský" } }],
+      },
+    }),
+  );
+  await page.goto("/leaders");
+  for (const query of ["slafkovsky", "Montréal", "canadiens", "MTL"]) {
+    await page.getByLabel("Find a player or team").fill(query);
+    await expect(page.getByRole("link", { name: "Juraj Slafkovský" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Player 1", exact: true })).toHaveCount(0);
+  }
+});

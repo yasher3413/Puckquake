@@ -108,15 +108,15 @@ function Key({
           <rect x="10" y="30" width="10" height="3" fill="var(--goal)" />
         </svg>
         <span>
-          The ring fills with a team's playoff odds. The tick under it is the team's color.
+          <strong className="text-ink">Playoff odds</strong> · A full ring means 100%. The bar shows
+          team color. A red outline means playing now.
         </span>
       </div>
       <p className="mt-1.5">
-        A goal sends a ring out from its arena. M is its magnitude, how far it moved everyone's
-        odds; pp means percentage points. <span className="up">Blue</span> rises,{" "}
-        <span className="down">red</span> falls. A red outline marks a team playing now; scores are
-        in tonight&apos;s list.
+        <span className="up">Odds up</span> · <span className="down">Odds down</span> · pp =
+        percentage points
       </p>
+      <p className="mt-1">M measures how much a goal shifted odds across the league.</p>
     </figure>
   );
 }

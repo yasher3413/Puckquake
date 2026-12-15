@@ -11,11 +11,12 @@ import { TremorLine } from "../panels/TremorFeed";
 import { Headshot } from "../components/Headshot";
 import { TeamLogo } from "../components/TeamLogo";
 
-const SEASONS = [
-  { id: 20262027, label: "2026-27" },
-  { id: 20252026, label: "2025-26" },
-  { id: 20242025, label: "2024-25" },
-];
+import { SEASONS as seasonIds, seasonLabel as formatSeason } from "../lib/season";
+import { TEAMS } from "../lib/teams";
+
+const SEASONS = seasonIds.map((id) => ({ id, label: formatSeason(id) }));
+const teamNames = new Map<string, string>(TEAMS.map((t) => [t.abbrev, t.name]));
+const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 type Tab = LeadersResponse["kind"] | "tremors" | "lottery" | "energy";
 const TABS: { id: Tab; label: string; blurb: string }[] = [
@@ -23,7 +24,7 @@ const TABS: { id: Tab; label: string; blurb: string }[] = [
     id: "skater",
     label: "Goals",
     blurb:
-      "Playoff Probability Added: the playoff-odds impact of a player's goals, added across the situations in which they happened.",
+      "Ranked by playoff probability added (PPA). Each goal counts for the percentage points it added to the team’s playoff odds.",
   },
   {
     id: "assist",
@@ -75,7 +76,7 @@ const TABS: { id: Tab; label: string; blurb: string }[] = [
     id: "energy",
     label: "Season energy",
     blurb:
-      "How much every goal has shaken the standings, added up night by night, this season against the last two. Steeper means more violent.",
+      "How much every goal has shaken the standings, added up night by night, this season against the last two. A steeper line means bigger swings in playoff odds.",
   },
   {
     id: "lottery",
@@ -143,9 +144,12 @@ function LeaderBoard({
         No {name.toLowerCase()} entries recorded for this season yet.
       </p>
     );
-  const matching = data.rows.filter((r) =>
-    `${r.player?.name ?? ""} ${r.team}`.toLowerCase().includes(search.trim().toLowerCase()),
-  );
+  const query = fold(search.trim());
+  const matching = query
+    ? data.rows.filter((r) =>
+        fold(`${r.player?.name ?? ""} ${r.team} ${teamNames.get(r.team) ?? ""}`).includes(query),
+      )
+    : data.rows;
   const max = Math.max(...data.rows.map((r) => Math.abs(r.value)), 1e-9);
   const [one, many] =
     kind === "goalie"
@@ -194,7 +198,7 @@ function LeaderBoard({
           return (
             <li
               key={`${r.rank}-${r.player?.id ?? r.team}`}
-              className="relative grid grid-cols-[1.75rem_minmax(0,1fr)_4.75rem] items-center gap-x-2 py-2.5 sm:grid-cols-[2.5rem_minmax(0,19rem)_1fr_5.5rem] sm:py-3"
+              className="relative grid hover:bg-surface grid-cols-[1.75rem_minmax(0,1fr)_4.75rem] items-center gap-x-2 py-2.5 sm:grid-cols-[2.5rem_minmax(0,19rem)_1fr_5.5rem] sm:py-3"
             >
               <span className="display text-right text-[24px] font-bold leading-none text-ink-soft tabular-nums">
                 {r.rank}
@@ -212,7 +216,7 @@ function LeaderBoard({
                   <TeamLogo team={r.team} size={36} />
                 )}
                 <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-semibold">
+                  <span className="block break-words text-[15px] font-semibold leading-tight">
                     {r.player ? (
                       <Link
                         to={`/player/${r.player.id}?season=${season}`}
@@ -448,12 +452,12 @@ export default function LeadersPage() {
   );
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6 md:py-12">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="display text-[38px] font-extrabold leading-none sm:text-[60px]">
             Leaders
           </h1>
-          <p className="mt-3 max-w-[50ch] text-[15px] text-ink-soft">
+          <p className="mt-3 hidden sm:block max-w-[50ch] text-[15px] text-ink-soft">
             The goals, players and teams that moved the playoff race.
           </p>
         </div>
@@ -477,7 +481,7 @@ export default function LeadersPage() {
       <div
         role="group"
         aria-label="Leaderboards"
-        className="mt-8 grid grid-cols-2 gap-x-4 border-b-2 border-ink sm:flex sm:gap-8"
+        className="mt-5 flex justify-between border-b-2 border-ink sm:justify-start sm:gap-8"
       >
         {GROUPS.map((g) => (
           <button
@@ -485,7 +489,7 @@ export default function LeadersPage() {
             type="button"
             aria-pressed={group === g}
             onClick={() => selectView(g.tabs[0]!)}
-            className={`display -mb-[2px] min-h-[44px] border-b-4 py-2 text-left text-[24px] font-bold ${group === g ? "border-ink text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}
+            className={`display -mb-[2px] min-h-[44px] border-b-4 py-2 text-left text-[17px] min-[370px]:text-[20px] sm:text-[24px] font-bold ${group === g ? "border-ink text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}
           >
             {g.label}
           </button>
@@ -509,7 +513,7 @@ export default function LeadersPage() {
           })}
         </div>
       )}
-      <section aria-labelledby="leader-view-title" className="mt-8">
+      <section aria-labelledby="leader-view-title" className="mt-5">
         <div className="flex flex-wrap items-end justify-between gap-2 border-b border-ice-scratch pb-3">
           <h2 id="leader-view-title" className="display text-[38px] font-bold leading-none">
             {active.label}
@@ -533,13 +537,13 @@ export default function LeadersPage() {
         )}
         {searchable && (
           <label className="mt-5 block max-w-md text-[13px] font-semibold">
-            Find a player or team
+            {tab === "team_chaos" ? "Find a team" : "Find a player or team"}
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Player name or team code"
-              className="mt-2 block min-h-[44px] w-full rounded-[var(--radius)] border border-ice-scratch bg-surface px-3 text-[15px] text-ink"
+              placeholder={tab === "team_chaos" ? "Team name or code" : "Name, city or team code"}
+              className="mt-2 block min-h-[44px] w-full rounded-[var(--radius)] border border-ice-scratch bg-surface px-3 text-[16px] text-ink"
             />
           </label>
         )}
