@@ -9,6 +9,7 @@ import { Footer } from "./Footer";
 
 const NAV = [
   { to: "/", label: "Tonight", end: true },
+  { to: "/night/today", label: "Scores" },
   { to: "/nights", label: "Nights" },
   { to: "/leaders", label: "Leaders" },
   { to: "/standings", label: "Standings" },
@@ -37,12 +38,18 @@ export function Shell() {
           {/* On desktop the header spans the window, so the logo shares a
             left edge with the home page's map and timeline, which run edge
             to edge. */}
-          <div className="mx-auto flex max-w-6xl lg:max-w-none flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 md:px-6">
+          <div className="mx-auto flex max-w-6xl lg:max-w-none flex-wrap items-center gap-x-2 gap-y-1 xl:gap-x-5 px-4 py-2 md:px-6">
             <Link to="/" className="display text-[30px] font-extrabold tracking-tight text-ink">
               Puckquake
             </Link>
             {/* Home states live or replay in its own title block. */}
             {!home && <ModeChip />}
+            <NavLink
+              to="/night/today"
+              className="ml-auto inline-flex min-h-[44px] items-center px-2 text-[14px] font-semibold text-blue-line hover:underline lg:hidden"
+            >
+              Scores
+            </NavLink>
             <Search />
             <MainNav />
           </div>
@@ -111,8 +118,10 @@ function MainNav() {
             to={n.to}
             end={n.end}
             className={({ isActive }) =>
-              `inline-flex min-h-[44px] items-center whitespace-nowrap rounded-[var(--radius)] px-2.5 py-1.5 transition-colors ${
-                isActive ? "bg-ice-land font-semibold text-ink" : "text-ink-soft hover:text-ink"
+              `inline-flex min-h-[44px] items-center whitespace-nowrap border-b-2 px-1.5 py-1.5 transition-colors xl:px-2.5 ${
+                isActive
+                  ? "border-goal font-semibold text-ink"
+                  : "border-transparent text-ink-soft hover:text-ink"
               }`
             }
           >
@@ -125,10 +134,10 @@ function MainNav() {
         id={panel}
         aria-label="Main"
         hidden={!open}
-        className="menu-drop absolute inset-x-0 top-full border-b border-ice-scratch bg-ice shadow-[0_10px_24px_-8px_rgba(10,20,30,0.18)] lg:hidden"
+        className="menu-drop max-h-[calc(100dvh-64px)] overflow-y-auto absolute inset-x-0 top-full border-b border-ice-scratch bg-ice shadow-[0_10px_24px_-8px_rgba(10,20,30,0.18)] lg:hidden"
       >
         <ul className="mx-auto max-w-6xl px-2 py-2 md:px-4">
-          {NAV.map((n) => (
+          {NAV.filter((n) => n.to !== "/night/today").map((n) => (
             <li key={n.to}>
               <NavLink
                 to={n.to}
@@ -194,17 +203,17 @@ function ModeChip() {
   const replaying = useClock((s) => s.mode === "replay");
   if (!loaded) return null;
   if (replaying && !(mode === "demo" && replay)) {
-    return <span className="hidden text-[13px] text-ink-soft sm:inline">Replay</span>;
+    return <span className="hidden text-[13px] text-ink-soft min-[1400px]:inline">Replay</span>;
   }
   if (mode === "demo" && replay) {
     return (
-      <span className="hidden text-[13px] text-ink-soft sm:inline">
+      <span className="hidden text-[13px] text-ink-soft min-[1400px]:inline">
         Replay of {longDate(replay.night_date)}
       </span>
     );
   }
   return (
-    <span className="hidden items-center gap-2 text-[13px] text-ink-soft sm:inline-flex">
+    <span className="hidden items-center gap-2 text-[13px] text-ink-soft min-[1400px]:inline-flex">
       {liveCount > 0 && <span aria-hidden className="h-2 w-2 rounded-full bg-goal" />}
       {liveCount > 0 ? `${liveCount} ${liveCount === 1 ? "game" : "games"} live` : "No games live"}
     </span>

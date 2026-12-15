@@ -208,7 +208,7 @@ export function Search() {
         type="button"
         onClick={show}
         aria-label="Search teams and players"
-        className="ml-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-[var(--radius)] text-ink-soft hover:text-ink lg:order-last lg:ml-0 lg:justify-start lg:border lg:border-ice-scratch lg:bg-surface lg:px-3 lg:text-[14px]"
+        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-[var(--radius)] text-ink-soft hover:text-ink lg:order-last lg:ml-0 lg:justify-start lg:border lg:border-ice-scratch lg:bg-surface lg:px-3 lg:text-[14px]"
       >
         <SearchIcon />
         <span className="hidden lg:inline">Search</span>
