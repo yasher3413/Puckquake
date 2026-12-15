@@ -1,12 +1,19 @@
 import { expect, test } from "./fixtures";
 
 test.describe("first visit", () => {
-  test.use({ freshVisitor: true });
+  test("fans can open scores without dismissing a tour", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/");
+    await expect(page.getByTestId("map").locator("canvas")).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.getByRole("link", { name: "Scores", exact: true }).click();
+    await expect(page).toHaveURL(/night\/today$/);
+  });
 
-  test("the walkthrough opens once, steps through the real page, and stays dismissed", async ({
+  test("the requested walkthrough opens once, steps through the real page, and stays dismissed", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/?tour=1");
     const tour = page.getByRole("dialog");
     // The tour waits for the map to load, like a visitor would.
     await expect(tour).toContainText("Every goal moves the playoff race", { timeout: 15_000 });
@@ -31,7 +38,7 @@ test.describe("first visit", () => {
   });
 
   test("the last step points at the other pages and closes the tour", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/?tour=1");
     const tour = page.getByRole("dialog");
     await expect(tour).toBeVisible({ timeout: 15_000 });
     for (let i = 0; i < 6; i++)
@@ -42,7 +49,7 @@ test.describe("first visit", () => {
   });
 });
 
-test("a returning visitor can replay the tour", async ({ page }) => {
+test("a visitor can open the tour from the map", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("map").locator("canvas")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -53,10 +60,10 @@ test("a returning visitor can replay the tour", async ({ page }) => {
 });
 
 test.describe("first visit on a phone", () => {
-  test.use({ freshVisitor: true, viewport: { width: 390, height: 664 } });
+  test.use({ viewport: { width: 390, height: 664 } });
 
   test("the walkthrough is four short steps down the page", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/?tour=1");
     const tour = page.getByRole("dialog");
     await expect(tour).toContainText("Each ring is a team's playoff odds", { timeout: 15_000 });
     await expect(tour).toContainText("1 of 4");
@@ -73,7 +80,7 @@ test.describe("first visit on a phone", () => {
   });
 
   test("the close button skips the tour", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/?tour=1");
     const tour = page.getByRole("dialog");
     await expect(tour).toBeVisible({ timeout: 15_000 });
     await tour.getByRole("button", { name: "Skip tour" }).click();

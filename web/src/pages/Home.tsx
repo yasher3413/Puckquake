@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { MapView } from "../map/MapView";
 import { Seismograph } from "../seismo/Seismograph";
@@ -12,7 +12,7 @@ import { SidePanels } from "../panels/SidePanels";
 import { ComingUpTonight } from "../panels/ComingUp";
 import { useLiveBootstrap } from "../live/bootstrap";
 import { Tour } from "../tour/Tour";
-import { tourSeen, useTour } from "../tour/store";
+import { useTour } from "../tour/store";
 import { useLive } from "../live/store";
 import { useMedia } from "../lib/useMedia";
 import { useMyTeam } from "../lib/myTeam";
@@ -60,7 +60,7 @@ function TonightContext() {
           <p className="mt-1.5 min-h-[18px] text-[13px] text-ink/80">
             {!loaded ? null : replaying ? (
               <>
-                No games are on, so the map is replaying that night's goals.
+                No games live. You're watching a replay.
                 {next != null && next > 0 && (
                   <>
                     {next < 90_000
@@ -112,17 +112,11 @@ export default function HomePage() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("tour") === "1";
 
-  // First visit: open the walkthrough once the map has something to show.
-  // `?tour=1` (the footer link) opens it on request.
-  const autoStarted = useRef(false);
+  // The footer can request a walkthrough without interrupting a normal visit.
   useEffect(() => {
-    if (!loaded || autoStarted.current || (!asked && tourSeen())) return;
-    const id = setTimeout(() => {
-      autoStarted.current = true;
-      useTour.getState().start();
-      if (asked) setParams((p) => (p.delete("tour"), p), { replace: true });
-    }, 700);
-    return () => clearTimeout(id);
+    if (!loaded || !asked) return;
+    useTour.getState().start();
+    setParams((p) => (p.delete("tour"), p), { replace: true });
   }, [loaded, asked, setParams]);
 
   return (
