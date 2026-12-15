@@ -7,6 +7,9 @@ test.beforeEach(async ({ page }) => {
 test("phone panels support keyboard navigation", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  const tonight = page.getByRole("tabpanel", { name: "Tonight" });
+  await expect(tonight.getByRole("heading", { name: "Recent goals" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Goals" })).toHaveCount(0);
   await page.getByRole("tab", { name: "Tonight", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Standings", exact: true })).toBeFocused();
@@ -154,7 +157,7 @@ test("phones reach every page through the menu", async ({ page }) => {
   await expect(menu).toHaveAttribute("aria-expanded", "false");
 });
 
-test("Tonight keeps odds optional and separates scoring from the schedule", async ({ page }) => {
+test("Tonight keeps odds optional and shows goals below the schedule", async ({ page }) => {
   await page.goto("/");
   const games = page.locator('[data-tour="games"]');
   const odds = games.getByRole("button", { name: "Odds & stakes" });
@@ -165,10 +168,13 @@ test("Tonight keeps odds optional and separates scoring from the schedule", asyn
   await expect(bars.first()).toBeVisible();
   await games.getByRole("button", { name: "Hide odds" }).click();
   await expect(bars).toHaveCount(0);
+  const tonight = page.getByRole("tabpanel", { name: "Tonight" });
+  await expect(tonight.getByRole("heading", { name: "Recent goals" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Goals" })).toHaveCount(0);
   await page.getByRole("tab", { name: "Tonight", exact: true }).focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(page.getByRole("tab", { name: "Goals", exact: true })).toBeFocused();
-  await expect(page.getByRole("heading", { name: "Recent goals" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Standings", exact: true })).toBeFocused();
+  await expect(tonight).toBeHidden();
   await page.keyboard.press("ArrowRight");
   await expect(games).toBeVisible();
 });
@@ -180,7 +186,7 @@ test("switching a scrolled scoreboard keeps the map in place", async ({ page }) 
   const sidebar = page.getByRole("complementary", { name: "Tonight and standings" });
   await sidebar.evaluate((el) => (el.scrollTop = el.scrollHeight));
   await expect.poll(() => sidebar.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-  await page.getByRole("tab", { name: "Goals", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Recent goals" })).toBeInViewport();
+  await page.getByRole("tab", { name: "Standings", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Standings", exact: true })).toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });

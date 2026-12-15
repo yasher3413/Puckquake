@@ -1,13 +1,6 @@
 import { useRef, useId, useState, type ReactNode } from "react";
-import { TremorFeed } from "./TremorFeed";
-import { useLive } from "../live/store";
 import { StandingsPanel } from "./StandingsPanel";
 
-/**
- * The night's panel beside the map: the home view gives goals a separate tab,
- * the standings on the other. Shared by Tonight and every replayed night so
- * both read the same way.
- */
 export function SidePanels({
   label,
   children,
@@ -19,11 +12,7 @@ export function SidePanels({
   /** Keep the tabs in view while the panel scrolls with the page (phones). */
   sticky?: boolean;
 }) {
-  const separate = label === "Tonight";
-  const tabs = separate ? [label, "Standings", "Goals"] : [label, "Standings"];
-  const latest = useLive((s) =>
-    s.tremors.find((t) => s.games[s.tonight[0] ?? -1]?.night_date === t.night_date),
-  );
+  const tabs = [label, "Standings"];
   const [tab, setTab] = useState(0);
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -71,33 +60,7 @@ export function SidePanels({
       </div>
       <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`}>
         {tab === 0 ? (
-          <div className="divide-y divide-ice-scratch">
-            {children}
-            {separate && latest && (
-              <button
-                type="button"
-                className="w-full px-5 py-4 text-left hover:bg-surface"
-                onClick={() => {
-                  selectTab(2);
-                  document.getElementById(id + "-tab-2")?.focus();
-                }}
-              >
-                <span className="flex items-center justify-between text-[13px] text-ink-soft">
-                  Latest goal <span className="font-semibold text-blue-line">Goal feed →</span>
-                </span>
-                <span className="mt-1 block text-[15px] font-semibold">
-                  {latest.overturned ? "No goal · " : ""}
-                  {latest.scorer?.name ?? latest.team}{" "}
-                  <span className="ml-2 font-normal text-ink-soft">
-                    {latest.away} {latest.score_after.away} – {latest.score_after.home}{" "}
-                    {latest.home}
-                  </span>
-                </span>
-              </button>
-            )}
-          </div>
-        ) : tab === 2 ? (
-          <TremorFeed tonightOnly limit={50} />
+          <div className="divide-y divide-ice-scratch">{children}</div>
         ) : (
           <StandingsPanel />
         )}

@@ -154,8 +154,9 @@ function useSteps(phone: boolean): Step[] {
       title: replaying ? "That night's games" : "Tonight's games",
       body: (
         <p>
-          Open Odds &amp; stakes for win chances. The Goals tab shows how each goal changed playoff
-          odds. The small bars on the right show how much a game could move the playoff race.
+          Open Odds &amp; stakes for win chances. The feed below the games shows how each goal
+          changed playoff odds. The small bars on the right show how much a game could move the
+          playoff race.
         </p>
       ),
     },

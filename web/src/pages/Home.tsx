@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { MapView } from "../map/MapView";
 import { Seismograph } from "../seismo/Seismograph";
+import { TremorFeed } from "../panels/TremorFeed";
 import { TonightPanel } from "../panels/TonightPanel";
 import { MyTeamPicker } from "../panels/MyTeamPicker";
 import { ConnectionNote } from "../panels/ConnectionNote";
@@ -182,6 +183,7 @@ export default function HomePage() {
             {loaded && (
               <SidePanels label="Tonight" sticky>
                 <TonightPanel />
+                <TremorFeed tonightOnly limit={50} />
                 <ComingUpTonight />
 
                 <RecapCard />
@@ -197,6 +199,7 @@ export default function HomePage() {
           {loaded && (
             <SidePanels label="Tonight" sticky>
               <TonightPanel />
+              <TremorFeed tonightOnly limit={50} />
               <ComingUpTonight />
 
               <RecapCard />
