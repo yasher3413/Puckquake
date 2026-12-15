@@ -3,7 +3,6 @@ import { Link, useSearchParams } from "react-router";
 import { MapView } from "../map/MapView";
 import { Seismograph } from "../seismo/Seismograph";
 import { TonightPanel } from "../panels/TonightPanel";
-import { TremorFeed } from "../panels/TremorFeed";
 import { MyTeamPicker } from "../panels/MyTeamPicker";
 import { ConnectionNote } from "../panels/ConnectionNote";
 import { PageLoading } from "../components/PageLoading";
@@ -53,48 +52,55 @@ function TonightContext() {
       data-tour="status"
     >
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 md:px-6 lg:max-w-none lg:flex-nowrap lg:items-stretch lg:gap-0 lg:p-0">
-        <div className="min-w-0 lg:flex-1 lg:py-3 lg:pr-6 lg:pl-6">
-          <h1 className="display flex flex-wrap items-baseline gap-x-3 text-[30px] font-bold">
-            {replaying ? `${monthDay(replay.night_date)}, replayed` : "Tonight's playoff race"}
-          </h1>
-          <p className="mt-1.5 min-h-[18px] text-[13px] text-ink/80">
-            {!loaded ? null : replaying ? (
-              <>
-                No games live. You're watching a replay.
-                {next != null && next > 0 && (
-                  <>
-                    {next < 90_000
-                      ? " The next live game starts any minute."
-                      : ` Next live game in ${duration(next)}.`}
-                  </>
-                )}{" "}
-                <Link
-                  to="/night/today"
-                  className="font-semibold text-blue-line underline-offset-2 hover:underline"
-                >
-                  Tonight's schedule
-                </Link>
-              </>
-            ) : (
-              `${tonight.length} ${tonight.length === 1 ? "game" : "games"} tonight${live ? `, ${live} live` : ""}`
-            )}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:w-[440px] lg:shrink-0 lg:justify-between lg:border-l lg:border-ice-scratch lg:px-4 lg:py-3">
+        <div className="min-w-0 lg:flex-1 lg:py-3 lg:pr-6 lg:pl-6 flex items-center justify-between gap-3">
+          <div>
+            <h1 className="display flex flex-wrap items-baseline gap-x-3 text-[23px] min-[375px]:text-[28px] sm:text-[30px] font-bold">
+              {replaying ? `${monthDay(replay.night_date)}, replayed` : "Tonight's playoff race"}
+            </h1>
+            <p className="mt-1.5 min-h-[18px] text-[13px] text-ink/80">
+              {!loaded ? null : replaying ? (
+                <>
+                  No games live. You're watching a replay.
+                  {next != null && next > 0 && (
+                    <>
+                      {next < 90_000
+                        ? " The next live game starts any minute."
+                        : ` Next live game in ${duration(next)}.`}
+                    </>
+                  )}{" "}
+                  <Link
+                    to="/night/today"
+                    className="font-semibold text-blue-line underline-offset-2 hover:underline"
+                  >
+                    Tonight's schedule
+                  </Link>
+                </>
+              ) : (
+                `${tonight.length} ${tonight.length === 1 ? "game" : "games"} tonight${live ? `, ${live} live` : ""}`
+              )}
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => useTour.getState().start()}
-            className="min-h-[44px] text-[13px] font-semibold text-blue-line underline-offset-4 hover:underline"
+            className="shrink-0 min-h-[44px] text-[12px] sm:text-[13px] font-semibold text-blue-line underline-offset-4 hover:underline"
           >
             How to read this
           </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 justify-between w-full lg:w-[clamp(400px,35vw,600px)] lg:shrink-0 lg:border-l lg:border-ice-scratch lg:px-5 lg:py-2">
           <MyTeamPicker />
           {myTeam && odds && (
-            <Link to={`/team/${myTeam}`} className="text-[13px] font-semibold hover:underline">
+            <Link
+              to={`/team/${myTeam}`}
+              className="text-[13px] font-semibold hover:underline lg:text-right"
+            >
               {myTeam} {pct(odds.p_playoffs)} playoffs
               {initial && (
-                <span className={`ml-2 ${odds.p_playoffs >= initial.p_playoffs ? "up" : "down"}`}>
-                  {pp(odds.p_playoffs - initial.p_playoffs)} this night
+                <span
+                  className={`ml-2 lg:block lg:ml-0 ${odds.p_playoffs >= initial.p_playoffs ? "up" : "down"}`}
+                >
+                  {pp(odds.p_playoffs - initial.p_playoffs)} {replaying ? "in replay" : "today"}
                 </span>
               )}
             </Link>
@@ -168,16 +174,16 @@ export default function HomePage() {
         </div>
         {wide ? (
           <aside
-            className="w-[440px] shrink-0 overflow-y-auto border-l border-ice-scratch"
+            className="w-[clamp(400px,35vw,600px)] shrink-0 overflow-y-auto border-l border-ice-scratch"
             aria-label="Tonight and standings"
           >
             {/* Until the league snapshot lands, the panels' empty states
                 ("No games tonight") would be false, so they wait for it. */}
             {loaded && (
-              <SidePanels label="Tonight">
+              <SidePanels label="Tonight" sticky>
                 <TonightPanel />
                 <ComingUpTonight />
-                <TremorFeed limit={6} />
+
                 <RecapCard />
               </SidePanels>
             )}
@@ -192,7 +198,7 @@ export default function HomePage() {
             <SidePanels label="Tonight" sticky>
               <TonightPanel />
               <ComingUpTonight />
-              <TremorFeed limit={6} />
+
               <RecapCard />
             </SidePanels>
           )}

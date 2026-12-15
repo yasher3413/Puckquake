@@ -7,7 +7,7 @@ export function MyTeamPicker() {
   const list = Object.values(teams).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <label className="flex items-center gap-2 text-[13px] text-ink/80" data-tour="myteam">
-      My team
+      <span className="lg:sr-only xl:not-sr-only">My team</span>
       <select
         value={team ?? ""}
         onChange={(e) => setTeam(e.target.value || null)}

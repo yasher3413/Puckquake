@@ -116,14 +116,22 @@ function winChance(t: Tremor, when: "before" | "after"): number {
   return t.team === t.home ? home : 1 - home;
 }
 
-export function TremorFeed({ limit = 12 }: { limit?: number }) {
-  const tremors = useLive((s) => s.tremors);
+export function TremorFeed({
+  limit = 12,
+  tonightOnly = false,
+}: {
+  limit?: number;
+  tonightOnly?: boolean;
+}) {
+  const all = useLive((s) => s.tremors);
+  const date = useLive((s) => s.games[s.tonight[0] ?? -1]?.night_date);
+  const tremors = tonightOnly ? all.filter((t) => t.night_date === date) : all;
   const myTeam = useMyTeam((s) => s.team);
   const replaying = useLive((s) => s.mode === "demo");
   return (
     <section aria-labelledby="feed-h" className="px-4 py-3">
       <h2 id="feed-h" className="display text-[24px] font-bold">
-        Tremors
+        {tonightOnly ? "Recent goals" : "Tremors"}
       </h2>
       {tremors.length === 0 && (
         <p className="mt-2 text-[13px] text-ink-soft">

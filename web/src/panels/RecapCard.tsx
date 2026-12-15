@@ -16,10 +16,13 @@ function lastNight(): string {
 /** Last night's recap, shown the next day until tonight's games start. */
 export function RecapCard() {
   const ready = useLive((s) => s.recapReady);
+  const started = useLive((s) =>
+    s.tonight.some((id) => ["LIVE", "CRIT", "FINAL", "OFF"].includes(s.games[id]?.state ?? "")),
+  );
   const mode = useClock((s) => s.mode);
   const date = ready ?? lastNight();
   const { data } = useRecap(date);
-  if (!data || mode === "replay") return null;
+  if (!data || mode === "replay" || (started && !ready)) return null;
   return (
     <section aria-labelledby="recap-h" className="px-4 py-3">
       <h2 id="recap-h" className="text-[12px] font-semibold text-ink-soft">

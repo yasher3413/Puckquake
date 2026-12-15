@@ -92,6 +92,7 @@ function FinalOdds({
 }
 
 export function TonightPanel() {
+  const [details, setDetails] = useState(false);
   const games = useLive((s) => s.games);
   const myTeam = useMyTeam((s) => s.team);
   const tonight = useLive((s) => s.tonight);
@@ -143,8 +144,8 @@ export function TonightPanel() {
   const maxStakes = Math.max(0, ...list.map((g) => g.stakes ?? 0));
 
   return (
-    <section aria-labelledby="tonight-h" className="px-4 py-3" data-tour="games">
-      <div className="flex items-baseline justify-between">
+    <section aria-labelledby="tonight-h" className="px-4 py-4 lg:px-5" data-tour="games">
+      <div className="flex flex-wrap items-center gap-2 justify-between">
         <h2 id="tonight-h" className="display text-[24px] font-bold">
           {/* The tab above already says Tonight; the heading gives the date. */}
           {list[0]
@@ -156,20 +157,34 @@ export function TonightPanel() {
               })
             : "Tonight"}
         </h2>
-        <details className="relative text-right text-[12px] text-ink-soft">
-          <summary className="min-h-8 cursor-pointer py-1">Playoff stakes</summary>
-          <p className="absolute right-0 z-20 mt-1 w-60 rounded-[var(--radius)] border border-ice-scratch bg-surface p-3 text-left text-ink shadow-[0_6px_24px_rgba(10,20,30,0.14)]">
-            Taller bars mean this game has more potential to change playoff odds, relative to
-            tonight's other games.{" "}
-            <Link to="/method#stakes" className="font-semibold text-blue-line underline">
-              How stakes work
-            </Link>
-          </p>
-        </details>
+        {list.length > 0 && (
+          <button
+            type="button"
+            aria-pressed={details}
+            onClick={() => setDetails(!details)}
+            className="min-h-10 text-[13px] font-semibold text-blue-line hover:underline"
+          >
+            {details ? "Hide odds" : "Odds & stakes"} <span aria-hidden>{details ? "−" : "+"}</span>
+          </button>
+        )}
       </div>
+      {details && (
+        <div>
+          <details className="relative text-right text-[12px] text-ink-soft">
+            <summary className="min-h-8 cursor-pointer py-1">Playoff stakes</summary>
+            <p className="absolute right-0 z-20 mt-1 w-60 rounded-[var(--radius)] border border-ice-scratch bg-surface p-3 text-left text-ink shadow-[0_6px_24px_rgba(10,20,30,0.14)]">
+              Taller bars mean this game has more potential to change playoff odds, relative to
+              tonight's other games.{" "}
+              <Link to="/method#stakes" className="font-semibold text-blue-line underline">
+                How stakes work
+              </Link>
+            </p>
+          </details>
+        </div>
+      )}
       {!started && list.length > 0 && (
         <div className="mt-1 flex items-center justify-between gap-2 text-[12px] text-ink-soft">
-          <span>Win chance</span>
+          {details && <span>Win chance</span>}
           {Number.isFinite(firstStart) && firstStart > now && (
             <span className="text-[13px]">
               {firstStart - now < 90_000
@@ -205,10 +220,11 @@ export function TonightPanel() {
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-goal" aria-hidden />
               )}
               {grp.label}
-              <span className="font-normal tabular-nums">{grp.games.length}</span>
-              <span className="ml-auto font-normal">
-                {grp.key === "final" ? "Playoff odds, change today" : "Win chance"}
-              </span>
+              {details && (
+                <span className="ml-auto font-normal">
+                  {grp.key === "final" ? "Playoff odds, change today" : "Win chance"}
+                </span>
+              )}
             </h3>
           )}
           <ul className="divide-y divide-ice-scratch">
@@ -219,41 +235,51 @@ export function TonightPanel() {
               return (
                 <li
                   key={g.id}
-                  className={`py-3 ${isGot || g.home === myTeam || g.away === myTeam ? "-mx-4 bg-surface px-4" : ""}`}
+                  className={`py-3 ${(details && isGot) || g.home === myTeam || g.away === myTeam ? "-mx-4 bg-surface px-4" : ""}`}
                 >
                   <Link
                     to={`/game/${g.id}`}
                     className="block rounded-[var(--radius)] focus-visible:outline-offset-4"
                   >
-                    {isGot && (
+                    {details && isGot && (
                       <div className="mb-0.5 text-[12px] font-semibold text-blue-line">
                         Game of the night
                       </div>
                     )}
-                    <div className="flex items-center gap-3">
-                      <div className="display flex w-[142px] items-center gap-1 text-[22px] font-bold leading-none">
-                        <TeamLogo team={g.away} size={22} />
-                        {g.away} <span className="text-[14px] font-semibold text-ink-soft">at</span>
-                        <TeamLogo team={g.home} size={22} />
-                        {g.home}
-                      </div>
-                      <div className="display w-10 text-center text-[20px] font-bold tabular-nums">
-                        {g.home_score != null && g.state !== "FUT" && g.state !== "PRE"
-                          ? `${g.away_score}-${g.home_score}`
-                          : ""}
-                      </div>
-                      <div className="flex-1 text-right text-[12px] text-ink-soft">
-                        {status(g)}
-                        {LIVE.has(g.state) && !replay && (
-                          <span
-                            className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-goal align-middle"
-                            aria-hidden
-                          />
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                      <div className="display grid grid-cols-[1fr_auto_1fr] items-center gap-1 text-[21px] font-bold leading-none sm:text-[24px]">
+                        <span className="flex items-center gap-1 sm:gap-2">
+                          <TeamLogo team={g.away} size={28} />
+                          {g.away}
+                        </span>
+                        {g.home_score != null &&
+                        g.away_score != null &&
+                        (done || LIVE.has(g.state)) ? (
+                          <span className="whitespace-nowrap tabular-nums">
+                            {g.away_score} – {g.home_score}
+                          </span>
+                        ) : (
+                          <span className="text-[16px] font-normal text-ink-soft">at</span>
                         )}
+                        <span className="flex items-center justify-end gap-1 sm:gap-2">
+                          {g.home}
+                          <TeamLogo team={g.home} size={28} />
+                        </span>
                       </div>
-                      {!done && <StakesMeter value={g.stakes} max={maxStakes} />}
+                      <div className="flex w-[86px] items-center justify-end gap-2 text-right text-[13px] tabular-nums sm:w-[128px]">
+                        <span
+                          className={
+                            LIVE.has(g.state) && !replay
+                              ? "font-semibold text-goal"
+                              : "text-ink-soft"
+                          }
+                        >
+                          {status(g)}
+                        </span>
+                        {details && !done && <StakesMeter value={g.stakes} max={maxStakes} />}
+                      </div>
                     </div>
-                    {p != null && (
+                    {details && p != null && (
                       <div className="mt-2 flex items-center gap-2 text-[12px] text-ink-soft">
                         <span className="w-[68px] whitespace-nowrap tabular-nums">
                           {g.away} {pct(1 - p, 0)}
@@ -274,7 +300,7 @@ export function TonightPanel() {
                         </span>
                       </div>
                     )}
-                    {done && (
+                    {details && done && (
                       <FinalOdds away={g.away} home={g.home} odds={odds} start={oddsDayStart} />
                     )}
                   </Link>

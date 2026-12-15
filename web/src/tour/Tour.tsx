@@ -74,9 +74,9 @@ function useSteps(phone: boolean): Step[] {
         title: replaying ? "That night's games" : "Tonight's games",
         body: (
           <p>
-            The bar is each team's chance to win the game. The small bars on the right show how much
-            it could move the playoff race. Once a game is final, it shows each team's playoff odds
-            and how far they moved that day.
+            Open Odds &amp; stakes to see each team's chance to win the game. The small bars on the
+            right show how much it could move the playoff race. Once a game is final, it shows each
+            team's playoff odds and how far they moved that day.
           </p>
         ),
       },
@@ -154,7 +154,7 @@ function useSteps(phone: boolean): Step[] {
       title: replaying ? "That night's games" : "Tonight's games",
       body: (
         <p>
-          The bar under each game is each team's chance to win it, which is not the same as playoff
+          Open Odds &amp; stakes for win chances. The Goals tab shows how each goal changed playoff
           odds. The small bars on the right show how much a game could move the playoff race.
         </p>
       ),
