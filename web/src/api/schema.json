@@ -2303,6 +2303,42 @@
           "title": "L",
           "type": "integer"
         },
+        "l10_l": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "L10 L"
+        },
+        "l10_otl": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "L10 Otl"
+        },
+        "l10_w": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "L10 W"
+        },
         "league_rank": {
           "title": "League Rank",
           "type": "integer"
@@ -2326,6 +2362,18 @@
         "rw": {
           "title": "Rw",
           "type": "integer"
+        },
+        "streak": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Streak"
         },
         "team": {
           "title": "Team",
@@ -2365,7 +2413,11 @@
         "division_rank",
         "conference_rank",
         "league_rank",
-        "wildcard_rank"
+        "wildcard_rank",
+        "l10_w",
+        "l10_l",
+        "l10_otl",
+        "streak"
       ],
       "title": "StandingsRow",
       "type": "object"

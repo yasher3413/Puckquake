@@ -395,12 +395,16 @@ export interface StandingsRow {
   gf: number;
   gp: number;
   l: number;
+  l10_l: number | null;
+  l10_otl: number | null;
+  l10_w: number | null;
   league_rank: number;
   otl: number;
   points: number;
   points_pct: number;
   row: number;
   rw: number;
+  streak: string | null;
   team: string;
   w: number;
   wildcard_rank: number | null;

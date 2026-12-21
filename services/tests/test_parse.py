@@ -155,6 +155,8 @@ def test_schedule_and_standings(fixture: Fixture) -> None:
         assert r.points == 2 * r.w + r.otl
         assert r.gp == r.w + r.l + r.otl
         assert r.rw <= r.row <= r.w
+        assert (r.l10_w or 0) + (r.l10_l or 0) + (r.l10_otl or 0) == 10
+    assert (rows[0].l10_w, rows[0].streak) == (7, "W3")
 
 
 def test_club_schedule_has_84_regular_season_games(fixture: Fixture) -> None:

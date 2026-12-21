@@ -86,6 +86,11 @@ class StandingsRow(Model):
     conference_rank: int
     league_rank: int
     wildcard_rank: int | None = None
+    # The live feed's recent form; absent in rows computed from results.
+    l10_w: int | None = None
+    l10_l: int | None = None
+    l10_otl: int | None = None
+    streak: str | None = None
 
 
 class GameSummary(Model):

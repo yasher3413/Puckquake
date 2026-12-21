@@ -378,6 +378,15 @@ class StandingsRow:
     division_seq: int
     wildcard_seq: int | None
     clinch: str | None
+    l10_w: int | None
+    l10_l: int | None
+    l10_otl: int | None
+    streak: str | None  # as printed in the standings: "W3", "OT1"
+
+
+def _streak(r: JSON) -> str | None:
+    code, count = r.get("streakCode"), r.get("streakCount")
+    return f"{code}{int(count)}" if code and count else None
 
 
 def parse_standings(raw: JSON) -> list[StandingsRow]:
@@ -405,6 +414,10 @@ def parse_standings(raw: JSON) -> list[StandingsRow]:
                 division_seq=int(r["divisionSequence"]),
                 wildcard_seq=_int(r.get("wildcardSequence")),
                 clinch=r.get("clinchIndicator"),
+                l10_w=_int(r.get("l10Wins")),
+                l10_l=_int(r.get("l10Losses")),
+                l10_otl=_int(r.get("l10OtLosses")),
+                streak=_streak(r),
             )
         )
     return rows

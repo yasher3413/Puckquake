@@ -76,6 +76,10 @@ def standings_rows(raw: dict[str, Any]) -> list[S.StandingsRow]:
                 conference_rank=r.conference_seq,
                 league_rank=r.league_seq,
                 wildcard_rank=r.wildcard_seq or None,
+                l10_w=r.l10_w,
+                l10_l=r.l10_l,
+                l10_otl=r.l10_otl,
+                streak=r.streak,
             )
         )
     return rows
