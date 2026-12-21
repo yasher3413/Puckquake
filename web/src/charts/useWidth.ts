@@ -11,9 +11,12 @@ export function useWidth<T extends HTMLElement>(initial = 600): [(el: T | null) 
   useEffect(() => {
     if (!el) return;
     // The observer reports the current size as soon as it starts observing.
-    const ro = new ResizeObserver(([entry]) =>
-      setW(Math.floor(entry?.contentRect.width ?? el.clientWidth)),
-    );
+    const ro = new ResizeObserver(([entry]) => {
+      // An element not laid out yet reports 0; keep the last real width, since
+      // a chart drawn at 0 gets negative sizes.
+      const width = Math.floor(entry?.contentRect.width ?? el.clientWidth);
+      if (width > 0) setW(width);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, [el]);
