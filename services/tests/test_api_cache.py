@@ -48,3 +48,10 @@ async def test_state_is_cached_briefly_and_busted_by_version(cached: Any) -> Non
     assert again.headers["cache-control"] == first.headers["cache-control"]
     fresh = await c.get("/api/state?v=2")
     assert fresh.json()["mode"] == "live"
+
+
+def test_costly_pages_may_be_served_stale_longer() -> None:
+    from aftershock.api.cache import cache_control
+
+    assert "stale-while-revalidate=300" in cache_control(30, "/api/teams/TOR")
+    assert "stale-while-revalidate=60" in cache_control(30, "/api/games/1")

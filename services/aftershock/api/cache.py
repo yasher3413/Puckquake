@@ -32,6 +32,9 @@ POLICY: tuple[tuple[str, int | None], ...] = (
     ("/api/reports", 300),
 )
 DEFAULT_S = 30
+# Pages that cost the most to build. The CDN may serve a copy this much older
+# (seconds) while it fetches the next, so a visitor rarely waits for a build.
+STALE_S: tuple[tuple[str, int], ...] = (("/api/teams", 300), ("/api/players", 300))
 MAX_ENTRIES = 512
 HIT_HEADER = "x-aftershock-cache"
 
@@ -47,10 +50,19 @@ def fresh_for(path: str) -> int | None:
     return DEFAULT_S
 
 
-def cache_control(seconds: int) -> str:
+def stale_for(path: str, seconds: int) -> int:
+    for prefix, stale in STALE_S:
+        if path.startswith(prefix + "/"):
+            return stale
+    return max(10, seconds * 2)
+
+
+def cache_control(seconds: int, path: str = "") -> str:
     """Browsers revalidate; the CDN serves its copy for ``seconds`` and a
     stale one briefly while it fetches the next."""
-    return f"public, max-age=0, s-maxage={seconds}, stale-while-revalidate={max(10, seconds * 2)}"
+    return (
+        f"public, max-age=0, s-maxage={seconds}, stale-while-revalidate={stale_for(path, seconds)}"
+    )
 
 
 class ResponseCache:
@@ -104,7 +116,7 @@ class ResponseCache:
         body = b"".join([chunk async for chunk in response.body_iterator])  # type: ignore[attr-defined]
         headers = dict(response.headers)
         headers.pop("content-length", None)
-        headers["cache-control"] = cache_control(seconds)
+        headers["cache-control"] = cache_control(seconds, request.url.path)
         out = Response(body, status_code=200, headers=headers)
         if store:
             self._store[key] = (time.monotonic() + seconds, out)
