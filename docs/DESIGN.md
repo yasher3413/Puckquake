@@ -83,7 +83,10 @@ is a single column of sections separated by rules, not a stack of cards.
    and type stay still and quiet.
 2. **Paint means something.** Red is always "a goal happened here" or "odds
    went down". Blue is always "odds went up" or "you are focused here".
-   Team colors are a 3 px tick, never a fill.
+   On the map and in lists, team colors are a 3 px tick, never a fill. The one
+   exception is a page about a team, a player, a game, or a goal: its header
+   is painted in the club's primary color (TeamBand), with white or near-black
+   text, whichever reads better, and the club's crest.
 3. **Signs and arrows, not just color.** Every change carries a sign and a
    direction glyph, so color is never the only signal.
 4. **Replay is never mistaken for live.** Replay mode tints the header
@@ -323,3 +326,18 @@ step from a model change is not read as something on the ice.
 
 **Live clock** wording: "2nd 12:34", "End 1st" in an intermission, and
 "Start of 2nd" before a period's puck drop.
+
+## Club identity and honest odds (2026-12-21)
+
+- Team, player, game, and goal pages open on the club's color. The palette is
+  remapped inside `.team-band`, so links and rules in it follow; goal red and
+  blue-line blue keep their meanings everywhere else.
+- Logos crop the league file's wide margin (TeamLogo), so a crest fills the
+  size it is given.
+- Season odds never read 0% or 100% until the standings settle it on points
+  (lib/odds.ts, the server's clinch rule). Until then: "<0.1%", ">99.9%".
+- Win probability runs between the two teams, home on top, with each side
+  filled in its color. Samples taken while the feed had dropped a goal are left
+  out, and a gap in the samples holds its level until the next goal.
+- An overturned copy of a goal that counted is feed noise and is hidden. A goal
+  that really was overturned stays, marked as such.
