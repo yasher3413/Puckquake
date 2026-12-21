@@ -2,9 +2,11 @@ import { Link, useParams } from "react-router";
 import { useStateQuery, useTremor, isNotFound } from "../api/client";
 import { useWidth } from "../charts/useWidth";
 import { clock, longDate, magnitude, periodLabel, pp, pct } from "../lib/format";
+import { oddsText } from "../lib/odds";
 import { useDocumentMeta } from "../lib/meta";
 import { MiniMap } from "../map/MiniMap";
 import { Headshot } from "../components/Headshot";
+import { TeamBand, bandLogo } from "../components/TeamBand";
 import { TeamLogo } from "../components/TeamLogo";
 import { PageLoading } from "../components/PageLoading";
 import { PageMessage, Unreachable } from "../components/PageMessage";
@@ -66,20 +68,20 @@ export default function TremorPage() {
   const wpAfter = t.wp_after.home_reg + t.wp_after.home_ot + t.wp_after.home_so;
   const scoringHome = t.team === t.home;
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-6">
-      <div className="grid gap-8 md:grid-cols-[1fr_1.1fr]">
-        <div>
+    <div className="w-full">
+      <TeamBand team={t.team}>
+        <div className="mx-auto max-w-6xl px-4 py-6 md:px-6 md:py-8">
           <p className="text-[13px] text-ink-soft">
             <Link to={`/night/${t.night_date}`} className="underline underline-offset-2">
               {date}
             </Link>
-            {" · "}
+            {", "}
             <Link to={`/game/${t.game_id}`} className="underline underline-offset-2">
               {t.away} at {t.home}
             </Link>
           </p>
           <div className="mt-3 flex items-end gap-4">
-            <div className="display text-[80px] sm:text-[96px] font-extrabold leading-[0.8] text-goal">
+            <div className="display text-[80px] sm:text-[96px] font-extrabold leading-[0.8]">
               {magnitude(t.magnitude)}
             </div>
             <div className="pb-2 text-[13px] text-ink-soft">
@@ -94,7 +96,7 @@ export default function TremorPage() {
                 name={t.scorer.name}
                 team={t.team}
                 season={t.season}
-                size={56}
+                size={72}
               />
             )}
             <span>
@@ -112,7 +114,7 @@ export default function TremorPage() {
                 to={`/team/${t.team}`}
                 className="display ml-1 inline-flex items-center gap-1 align-middle text-[22px] font-bold text-ink-soft hover:text-ink"
               >
-                <TeamLogo team={t.team} size={22} />
+                <TeamLogo team={t.team} size={26} on={bandLogo(t.team)} />
                 {t.team}
               </Link>
             </span>
@@ -122,13 +124,9 @@ export default function TremorPage() {
               ? "Shootout winner"
               : `${periodLabel(t.period, t.period_type).replace(/^(1st|2nd|3rd)$/, "$1 period")}, ${clock(t.t_period_s)}`}
             <strong className="tabular-nums">
-              {t.away} {t.score_before.away}–{t.score_before.home} {t.home}
-              {!t.overturned && (
-                <>
-                  {" "}
-                  → {t.away} {t.score_after.away}–{t.score_after.home} {t.home}
-                </>
-              )}
+              {t.overturned
+                ? `${t.away} ${t.score_before.away}, ${t.home} ${t.score_before.home}`
+                : `${t.away} ${t.score_after.away}, ${t.home} ${t.score_after.home}`}
             </strong>
           </p>
           {t.assists.length > 0 && (
@@ -147,81 +145,94 @@ export default function TremorPage() {
               ))}
             </p>
           )}
-          <dl className="mt-5 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-[14px]">
-            <dt className="text-ink-soft">{t.team} win probability</dt>
-            <dd className="text-right tabular-nums">
-              {pct(scoringHome ? wpBefore : 1 - wpBefore)} to{" "}
-              {pct(scoringHome ? wpAfter : 1 - wpAfter)}
-            </dd>
-            <dt className="text-ink-soft">Playoff odds change</dt>
-            <dd className="text-right tabular-nums">
-              {pp(t.ppa)}
-              {Math.abs(t.ppa) < 0.005 && settled != null && (
-                <span className="block text-[12px] text-ink-soft">
-                  {t.team}{" "}
-                  {settled >= 0.995
-                    ? "was already in"
-                    : settled <= 0.005
-                      ? "was already out"
-                      : `was already at ${pct(settled, 0)}`}
-                </span>
-              )}
-            </dd>
-            <dt className="text-ink-soft">Cup odds change</dt>
-            <dd className="text-right tabular-nums">{pp(t.cpa, 2)}</dd>
-            <dt className="text-ink-soft">Total shift across the league</dt>
-            <dd className="text-right tabular-nums">{pp(t.total_shift, 1).replace("+", "")}</dd>
-          </dl>
           <div className="mt-5">
             <ShareMenu spec={goalShare(t)} />
           </div>
         </div>
-        <div ref={ref} className="min-w-0">
-          {state.data && <MiniMap tremor={t} teams={state.data.teams} width={width} />}
+      </TeamBand>
+      <div className="mx-auto w-full max-w-6xl px-4 pb-12 md:px-6">
+        <div className="grid items-center gap-8 pt-8 md:grid-cols-[1fr_1.1fr]">
+          <div>
+            <h2 className="display mb-4 text-[30px] font-bold">What it changed</h2>
+            <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-3 text-[15px]">
+              <dt className="text-ink-soft">{t.team} win probability</dt>
+              <dd className="text-right tabular-nums">
+                {pct(scoringHome ? wpBefore : 1 - wpBefore)} to{" "}
+                {pct(scoringHome ? wpAfter : 1 - wpAfter)}
+              </dd>
+              <dt className="text-ink-soft">Playoff odds change</dt>
+              <dd className="text-right tabular-nums">
+                {pp(t.ppa)}
+                {Math.abs(t.ppa) < 0.005 && settled != null && (
+                  <span className="block text-[12px] text-ink-soft">
+                    {t.team}{" "}
+                    {settled >= 0.995
+                      ? "was already in"
+                      : settled <= 0.005
+                        ? "was already out"
+                        : `was already at ${pct(settled, 0)}`}
+                  </span>
+                )}
+              </dd>
+              <dt className="text-ink-soft">Cup odds change</dt>
+              <dd className="text-right tabular-nums">
+                {Math.abs(t.cpa) < 0.00005 ? "Under 0.01 pp" : pp(t.cpa, 2)}
+              </dd>
+              <dt className="text-ink-soft">Total shift across the league</dt>
+              <dd className="text-right tabular-nums">{pp(t.total_shift, 1).replace("+", "")}</dd>
+            </dl>
+          </div>
+          <div ref={ref} className="min-w-0">
+            {state.data && <MiniMap tremor={t} teams={state.data.teams} width={width} />}
+          </div>
         </div>
-      </div>
-      <section className="mt-8 border-t border-ice-scratch pt-4" aria-labelledby="deltas-h">
-        <h2 id="deltas-h" className="display text-[30px] font-bold">
-          Playoff odds by team
-        </h2>
-        <p className="text-[13px] text-ink-soft">
-          Each bar shows the change in percentage points. The last column shows the odds after the
-          goal.
-        </p>
-        <ul className="mt-3 grid gap-y-1 text-[13px] md:grid-cols-2 md:gap-x-10">
-          {moved.map((d) => (
-            <li
-              key={d.team}
-              className="grid grid-cols-[2.8rem_1fr_4.2rem_3.6rem] items-center gap-2"
-            >
-              <Link to={`/team/${d.team}`} className="display text-[15px] font-bold">
-                {d.team}
-              </Link>
-              <div className="relative h-2">
-                <div className="absolute left-1/2 top-0 h-full w-px bg-ice-scratch" />
-                <div
-                  className={`absolute top-0 h-full ${d.d_playoffs > 0 ? "left-1/2 bg-blue-line" : "right-1/2 bg-goal"}`}
-                  style={{ width: `${(Math.abs(d.d_playoffs) / max) * 50}%` }}
-                />
-              </div>
-              <span
-                className={`text-right tabular-nums ${d.d_playoffs > 0 ? "up" : d.d_playoffs < 0 ? "down" : ""}`}
-              >
-                {pp(d.d_playoffs)}
-              </span>
-              <span className="text-right tabular-nums text-ink-soft">
-                {pct(d.p_playoffs_after, 0)}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {still.length > 0 && (
-          <p className="mt-3 max-w-[56ch] text-[13px] text-ink-soft">
-            {still.length} other teams moved by less than 0.05 percentage points:{" "}
-            {still.map((d) => d.team).join(", ")}.
+        <section className="mt-8 border-t border-ice-scratch pt-4" aria-labelledby="deltas-h">
+          <h2 id="deltas-h" className="display text-[30px] font-bold">
+            Playoff odds by team
+          </h2>
+          <p className="text-[13px] text-ink-soft">
+            Each bar shows the change in percentage points. The last column shows the odds after the
+            goal.
           </p>
-        )}
-      </section>
+          <ul className="mt-3 grid gap-y-1 text-[13px] md:grid-cols-2 md:gap-x-10">
+            {moved.map((d) => (
+              <li
+                key={d.team}
+                className="grid min-h-[28px] grid-cols-[4.4rem_1fr_4.2rem_3.2rem] items-center gap-2"
+              >
+                <Link
+                  to={`/team/${d.team}`}
+                  className="display flex items-center gap-2 text-[16px] font-bold hover:underline"
+                >
+                  <TeamLogo team={d.team} size={22} />
+                  {d.team}
+                </Link>
+                <div className="relative h-2">
+                  <div className="absolute left-1/2 top-0 h-full w-px bg-ice-scratch" />
+                  <div
+                    className={`absolute top-0 h-full ${d.d_playoffs > 0 ? "left-1/2 bg-blue-line" : "right-1/2 bg-goal"}`}
+                    style={{ width: `${(Math.abs(d.d_playoffs) / max) * 50}%` }}
+                  />
+                </div>
+                <span
+                  className={`text-right tabular-nums ${d.d_playoffs > 0 ? "up" : d.d_playoffs < 0 ? "down" : ""}`}
+                >
+                  {pp(d.d_playoffs)}
+                </span>
+                <span className="text-right tabular-nums text-ink-soft">
+                  {oddsText(d.p_playoffs_after, { digits: 0 })}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {still.length > 0 && (
+            <p className="mt-3 max-w-[56ch] text-[13px] text-ink-soft">
+              {still.length} other teams moved by less than 0.05 percentage points:{" "}
+              {still.map((d) => d.team).join(", ")}.
+            </p>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

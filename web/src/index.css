@@ -60,6 +60,30 @@ select {
   cursor: pointer;
 }
 
+/* A header in a team's color (components/TeamBand.tsx). The palette is remapped
+   to the text color that reads on it, so links, rules, and controls inside
+   follow. The raw tokens stay as they are: the odds ring keeps its own ice. */
+.team-band {
+  --color-ink: var(--band-text);
+  --color-ink-soft: color-mix(in srgb, var(--band-text) 90%, var(--band));
+  --color-blue-line: var(--band-text);
+  --color-ice-scratch: color-mix(in srgb, var(--band-text) 30%, var(--band));
+  --color-ice-land: color-mix(in srgb, var(--band-text) 14%, var(--band));
+  --color-surface: color-mix(in srgb, var(--band-text) 10%, var(--band));
+  background: var(--band);
+  color: var(--band-text);
+  border-color: transparent;
+}
+
+.team-band :focus-visible {
+  outline-color: var(--band-text);
+}
+
+.team-band option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
 .num {
   font-variant-numeric: tabular-nums;
 }

@@ -5,6 +5,7 @@ import { usePlayer, isNotFound } from "../api/client";
 import type { Tremor } from "../api/types.gen";
 import { useWidth } from "../charts/useWidth";
 import { Headshot } from "../components/Headshot";
+import { TeamBand, bandLogo } from "../components/TeamBand";
 import { TeamLogo } from "../components/TeamLogo";
 import { longDate, magnitude, pp } from "../lib/format";
 import { useDocumentMeta } from "../lib/meta";
@@ -181,7 +182,7 @@ export default function PlayerPage() {
   const quiet = !goalie && (s?.goals ?? 0) === 0;
   return (
     <div className="w-full">
-      <header className="border-b border-ice-scratch bg-ice-land">
+      <TeamBand team={data.team}>
         <div className="mx-auto grid max-w-6xl grid-cols-[auto_1fr] items-center gap-x-3 px-4 py-5 sm:flex sm:gap-6 sm:py-8 md:px-6">
           <Headshot
             playerId={data.id}
@@ -191,13 +192,13 @@ export default function PlayerPage() {
           />
           <div className="contents sm:block sm:min-w-0 sm:flex-1">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-[14px] text-ink/80">
+              <div className="flex flex-wrap items-center gap-2 text-[14px] text-ink-soft">
                 {data.team && (
                   <Link
                     to={`/team/${data.team}`}
-                    className="inline-flex items-center gap-1.5 font-semibold text-ink"
+                    className="inline-flex items-center gap-1.5 font-semibold text-ink hover:underline"
                   >
-                    <TeamLogo team={data.team} size={26} />
+                    <TeamLogo team={data.team} size={26} on={bandLogo(data.team)} />
                     {data.team}
                   </Link>
                 )}
@@ -217,7 +218,7 @@ export default function PlayerPage() {
                     key={k}
                     className={`py-2 pr-1 sm:pr-3 ${goalie ? "sm:px-3 sm:first:pl-0" : "pl-1 sm:pl-3 [&:nth-child(3n+1)]:pl-0"}`}
                   >
-                    <dt className="text-[12px] text-ink/80">{k}</dt>
+                    <dt className="text-[12px] text-ink-soft">{k}</dt>
                     <dd className="display text-[clamp(18px,5.6vw,26px)] md:text-[30px] font-bold leading-none tabular-nums">
                       {v}
                     </dd>
@@ -240,7 +241,7 @@ export default function PlayerPage() {
                 </p>
               )}
               {seasonIds.length > 1 && (
-                <label className="mt-4 inline-flex items-center gap-2 text-[13px] text-ink/80">
+                <label className="mt-4 inline-flex items-center gap-2 text-[13px] text-ink-soft">
                   Season
                   <select
                     value={data.season}
@@ -260,9 +261,16 @@ export default function PlayerPage() {
             </div>
           </div>
         </div>
-      </header>
+      </TeamBand>
 
       <div ref={ref} className="mx-auto w-full max-w-6xl px-4 pb-12 md:px-6">
+        {goalie && (
+          <p className="max-w-[64ch] pt-8 text-[15px] text-ink-soft">
+            PPA allowed is how far the goals scored on him lowered {data.team ?? "his team"}'s
+            playoff odds, added up over the season. It leaves out saves, so a busy starter's total
+            grows with every game he plays. It is not a rating.
+          </p>
+        )}
         {!goalie && (
           <section aria-labelledby="log-h" className="pt-10">
             <h2 id="log-h" className="display mb-4 text-[30px] font-bold">
@@ -319,9 +327,8 @@ export default function PlayerPage() {
               {goalie ? "Discipline" : "Discipline and defense"}
             </h2>
             <p className="mb-4 max-w-[56ch] text-[13px] text-ink-soft">
-              Regular season. Penalty and giveaway costs are the playoff odds the power-play goals
-              and quick-strike goals that followed actually took from {data.team ?? "the team"};
-              they describe what happened more than a repeatable skill.
+              Regular season. Costs are the playoff odds {data.team ?? "the team"} lost to goals
+              scored on his penalties or right after his giveaways.
             </p>
             <dl className="grid grid-cols-2 gap-y-4 border-y border-ice-scratch py-3 sm:grid-cols-4">
               {(
@@ -340,7 +347,7 @@ export default function PlayerPage() {
                   [
                     s.penalty_goals == null
                       ? "Penalty cost"
-                      : `Penalty cost (${s.penalty_goals} PP goals)`,
+                      : `Penalty cost (${s.penalty_goals} PP ${s.penalty_goals === 1 ? "goal" : "goals"})`,
                     s.penalties ? pp(s.penalty_ppa) : "-",
                   ],
                   !goalie && [
@@ -358,7 +365,8 @@ export default function PlayerPage() {
                   ],
                 ] as ([string, string] | false)[]
               )
-                .filter((c) => c !== false)
+                // A cost with nothing behind it is not worth a cell.
+                .filter((c): c is [string, string] => c !== false && c[1] !== "-")
                 .map(([k, v]) => (
                   <div key={k} className="pr-3">
                     <dt className="text-[12px] text-ink-soft">{k}</dt>

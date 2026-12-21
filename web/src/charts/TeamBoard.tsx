@@ -2,22 +2,23 @@ import { scaleLinear, scaleTime } from "d3-scale";
 import { line } from "d3-shape";
 import { Link } from "react-router";
 import { MODEL_CHANGES } from "../lib/modelChanges";
-import { magnitude as fmtMag, pct } from "../lib/format";
+import { magnitude as fmtMag } from "../lib/format";
 import { TeamLogo } from "../components/TeamLogo";
 
 /**
- * The team's map node at scoreboard size: the arc is its playoff odds, the
- * tick under it is the team color, exactly as on the map.
+ * The team's map node at scoreboard size: the arc is its playoff odds, drawn
+ * on the team-colored header in that header's text color.
  */
 export function TeamRing({
   code,
   odds,
-  color,
+  text,
   size = 200,
 }: {
   code: string;
   odds: number | null;
-  color: string;
+  /** The odds as the page words them. */
+  text: string;
   size?: number;
 }) {
   const r = size / 2 - 10;
@@ -26,10 +27,10 @@ export function TeamRing({
   return (
     <svg
       width={size}
-      height={size + 14}
-      viewBox={`0 0 ${size} ${size + 14}`}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
       role="img"
-      aria-label={`${code} playoff odds ${pct(odds)}`}
+      aria-label={`${code} playoff odds ${text}`}
       className="block shrink-0"
     >
       <circle
@@ -37,7 +38,7 @@ export function TeamRing({
         cy={size / 2}
         r={r}
         fill="var(--surface)"
-        stroke="var(--ice-scratch)"
+        stroke="var(--color-ice-scratch)"
         strokeWidth={10}
       />
       <circle
@@ -45,7 +46,7 @@ export function TeamRing({
         cy={size / 2}
         r={r}
         fill="none"
-        stroke="var(--ink)"
+        stroke="var(--color-ink)"
         strokeWidth={10}
         strokeDasharray={`${c * p} ${c}`}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
@@ -67,7 +68,7 @@ export function TeamRing({
         fontWeight={800}
         fill="var(--ink)"
       >
-        {odds == null ? "-" : pct(odds)}
+        {text || "-"}
       </text>
       <text
         x={size / 2}
@@ -79,7 +80,6 @@ export function TeamRing({
       >
         playoff odds
       </text>
-      <rect x={size / 2 - 16} y={size + 4} width={32} height={6} fill={color} />
     </svg>
   );
 }
@@ -199,9 +199,12 @@ export function SeasonSeismogram({
       {xticks.map((t) => (
         <g key={t}>
           <line x1={x(t)} x2={x(t)} y1={pad.t} y2={h - pad.b} stroke="var(--ice-scratch)" />
-          <text x={x(t) + 4} y={h - 4} fontSize={12} fill="var(--ink-soft)">
-            {fmt(t)}
-          </text>
+          {/* A date too close to the edge would clip; its line stays. */}
+          {x(t) < width - 50 && (
+            <text x={x(t) + 4} y={h - 4} fontSize={12} fill="var(--ink-soft)">
+              {fmt(t)}
+            </text>
+          )}
         </g>
       ))}
       {MODEL_CHANGES.filter((c) => c.at > t0 && c.at < t1).map((c) => (
