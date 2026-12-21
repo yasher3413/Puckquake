@@ -172,16 +172,12 @@ def _night(t: datetime) -> date:
 
 
 def prefer_recomputed(rows: Sequence[Any]) -> list[Any]:
-    """Odds history rows (id, as_of, created_at, trigger, odds), keeping only
+    """Odds history rows (id, as_of, created_at, ...), keeping only
     the recomputed runs on a night that was recomputed. A recompute
     (precompute, repair-tremors) writes a night's runs again, dated to that
     night but created later; the live runs it replaced would otherwise
     interleave with them on the chart."""
-    redone = {
-        _night(as_of)
-        for _, as_of, created, _, _ in rows
-        if as_of is not None and created - as_of > RECOMPUTED_AFTER
-    }
+    redone = {_night(r[1]) for r in rows if r[1] is not None and r[2] - r[1] > RECOMPUTED_AFTER}
     return [
         r
         for r in rows
@@ -217,7 +213,17 @@ async def team_page(session: AsyncSession, abbrev: str, season: int) -> S.TeamRe
         odds_row = await session.get(TeamOdds, (run.id, abbrev))
 
     hist_q = (
-        select(SimRun.id, SimRun.as_of, SimRun.created_at, SimRun.trigger, TeamOdds)
+        # Only the charted columns: a season has thousands of runs, and each odds
+        # row carries JSON histograms that are slow to load and decode.
+        select(
+            SimRun.id,
+            SimRun.as_of,
+            SimRun.created_at,
+            SimRun.trigger,
+            TeamOdds.p_playoffs,
+            TeamOdds.p_division,
+            TeamOdds.p_cup,
+        )
         .join(TeamOdds, TeamOdds.sim_run_id == SimRun.id)
         .where(
             SimRun.season == season,
@@ -226,14 +232,15 @@ async def team_page(session: AsyncSession, abbrev: str, season: int) -> S.TeamRe
         )
         .order_by(SimRun.as_of, SimRun.id)
     )
-    history: dict[str, list[S.OddsPoint]] = {m: [] for m in ("p_playoffs", "p_division", "p_cup")}
-    for rid, as_of, created, trig, o in prefer_recomputed((await session.execute(hist_q)).all()):
-        for m in history:
-            history[m].append(
-                S.OddsPoint(t=as_of or created, sim_run_id=rid, trigger=trig, value=getattr(o, m))
-            )
-    for m in history:
-        history[m] = _thin(history[m], 600)
+    # Thin before building points, so the page makes hundreds, not thousands.
+    runs = _thin(prefer_recomputed((await session.execute(hist_q)).all()), 600)
+    history = {
+        m: [
+            S.OddsPoint(t=as_of or created, sim_run_id=rid, trigger=trig, value=odds[i])
+            for rid, as_of, created, trig, *odds in runs
+        ]
+        for i, m in enumerate(("p_playoffs", "p_division", "p_cup"))
+    }
 
     points_hist: list[S.HistBin] = []
     seed_dist: dict[str, float] = {}
@@ -362,7 +369,7 @@ async def team_page(session: AsyncSession, abbrev: str, season: int) -> S.TeamRe
     )
 
 
-def _thin(points: list[S.OddsPoint], n: int) -> list[S.OddsPoint]:
+def _thin(points: list[Any], n: int) -> list[Any]:
     if len(points) <= n:
         return points
     step = len(points) / n
