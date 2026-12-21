@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import type { Tremor } from "../api/types.gen";
 import { arrow, clock, direction, magnitude, pct, periodLabel, pp } from "../lib/format";
+import { withoutRepeats } from "../lib/goals";
 import { useLive } from "../live/store";
 import { useMyTeam } from "../lib/myTeam";
 
@@ -125,13 +126,13 @@ export function TremorFeed({
 }) {
   const all = useLive((s) => s.tremors);
   const date = useLive((s) => s.games[s.tonight[0] ?? -1]?.night_date);
-  const tremors = tonightOnly ? all.filter((t) => t.night_date === date) : all;
+  const tremors = withoutRepeats(tonightOnly ? all.filter((t) => t.night_date === date) : all);
   const myTeam = useMyTeam((s) => s.team);
   const replaying = useLive((s) => s.mode === "demo");
   return (
-    <section aria-labelledby="feed-h" className="px-4 py-3">
+    <section aria-labelledby="feed-h" className="px-4 py-4 lg:px-5">
       <h2 id="feed-h" className="display text-[24px] font-bold">
-        {tonightOnly ? "Recent goals" : "Tremors"}
+        {tonightOnly ? "Recent goals" : "Goals"}
       </h2>
       {tremors.length === 0 && (
         <p className="mt-2 text-[13px] text-ink-soft">
@@ -140,7 +141,7 @@ export function TremorFeed({
             : "No goals yet. Every goal tonight will show up here with how far it moved the standings."}
         </p>
       )}
-      <ul className="divide-y divide-ice-scratch">
+      <ul className="mt-1 divide-y divide-ice-scratch">
         {tremors.slice(0, limit).map((t) => (
           <li key={t.id}>
             <TremorLine t={t} myTeam={myTeam} />
