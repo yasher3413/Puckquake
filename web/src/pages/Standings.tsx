@@ -4,7 +4,7 @@ import type { StandingsRow, TeamOdds } from "../api/types.gen";
 import { TeamLogo } from "../components/TeamLogo";
 import { PageLoading } from "../components/PageLoading";
 import { Unreachable } from "../components/PageMessage";
-import { pct } from "../lib/format";
+import { oddsText, playoffFate } from "../lib/odds";
 import { useDocumentMeta } from "../lib/meta";
 import { useMyTeam } from "../lib/myTeam";
 import { DIVISIONS, TEAMS } from "../lib/teams";
@@ -31,6 +31,7 @@ function Table({
   title,
   rows,
   odds,
+  all,
   rank,
   cutAfter,
   markPosition = false,
@@ -39,6 +40,8 @@ function Table({
   title: string;
   rows: StandingsRow[];
   odds: Record<string, TeamOdds>;
+  /** The whole league, to tell a settled race from a near-certain one. */
+  all: StandingsRow[];
   rank: (r: StandingsRow) => number | string;
   /** Draw the playoff line under this many rows. */
   cutAfter?: number;
@@ -47,6 +50,7 @@ function Table({
   heading?: "h2" | "h3";
 }) {
   const myTeam = useMyTeam((s) => s.team);
+  const form = all.some((r) => r.streak);
   const id = `t-${title.replace(/\W+/g, "-")}`;
   return (
     <section aria-labelledby={id}>
@@ -63,7 +67,7 @@ function Table({
       <table aria-labelledby={id} className="mt-2 w-full text-[14px]">
         <thead>
           <tr className="border-b border-ice-scratch text-right text-[12px] text-ink-soft">
-            <th className="w-8 py-2 text-left font-normal">
+            <th className="w-10 py-2 text-left font-normal">
               <span className="sr-only">Rank</span>
             </th>
             <th className="py-2 text-left font-normal">Team</th>
@@ -72,13 +76,36 @@ function Table({
             <th className={`${COL} sm:table-cell`}>L</th>
             <th className={`${COL} sm:table-cell`}>OTL</th>
             <th className="w-8 py-2 font-normal sm:w-12">Pts</th>
-            <th className="hidden w-16 py-2 font-normal lg:table-cell">
+            <th className="hidden w-14 py-2 font-normal lg:table-cell">
               <abbr title="Points percentage" className="no-underline">
                 P%
               </abbr>
             </th>
-            <th className={`${COL} lg:table-cell`}>Diff</th>
-            <th className="w-20 py-2 font-normal md:w-44">Playoffs</th>
+            <th className={`${COL} lg:table-cell`}>
+              <abbr title="Regulation wins, the first tiebreaker" className="no-underline">
+                RW
+              </abbr>
+            </th>
+            <th className={`${COL} lg:table-cell`}>
+              <abbr title="Goal differential" className="no-underline">
+                Diff
+              </abbr>
+            </th>
+            {form && (
+              <>
+                <th className={`${COL} w-16 lg:table-cell`}>
+                  <abbr title="Record in the last ten games" className="no-underline">
+                    L10
+                  </abbr>
+                </th>
+                <th className={`${COL} lg:table-cell`}>
+                  <abbr title="Current streak" className="no-underline">
+                    Strk
+                  </abbr>
+                </th>
+              </>
+            )}
+            <th className="w-20 py-2 font-normal md:w-40">Playoffs</th>
             <th className={`${COL} w-16 md:table-cell`}>Division</th>
             <th className={`${COL} w-16 min-[360px]:table-cell`}>Cup</th>
           </tr>
@@ -86,6 +113,7 @@ function Table({
         <tbody className="text-right tabular-nums">
           {rows.map((r, i) => {
             const o = odds[r.team];
+            const fate = playoffFate(r, all);
             const diff = r.gf - r.ga;
             const line = cutAfter != null && i === cutAfter - 1;
             return (
@@ -110,7 +138,7 @@ function Table({
                         className={`h-5 w-1 shrink-0 rounded-full ${inPosition(r) ? "bg-ink" : "bg-transparent"}`}
                       />
                     )}
-                    <TeamLogo team={r.team} size={24} />
+                    <TeamLogo team={r.team} size={30} />
                     <span className="flex flex-col leading-tight sm:hidden">
                       <span className="display text-[17px] font-bold">{r.team}</span>
                       <span className="text-[12px] text-ink-soft tabular-nums">
@@ -130,13 +158,22 @@ function Table({
                 <td className={`${CELL} lg:table-cell`}>
                   {r.gp > 0 ? r.points_pct.toFixed(3).replace(/^0/, "") : "-"}
                 </td>
+                <td className={`${CELL} lg:table-cell`}>{r.rw}</td>
                 <td className={`${CELL} lg:table-cell`}>
                   {diff > 0 ? `+${diff}` : diff < 0 ? `−${-diff}` : "0"}
                 </td>
+                {form && (
+                  <>
+                    <td className={`${CELL} lg:table-cell`}>
+                      {r.l10_w != null ? `${r.l10_w}-${r.l10_l}-${r.l10_otl}` : "-"}
+                    </td>
+                    <td className={`${CELL} lg:table-cell`}>{r.streak ?? "-"}</td>
+                  </>
+                )}
                 <td className="py-2.5">
                   <div className="flex items-center justify-end gap-3">
                     <div
-                      className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-ice-scratch md:block"
+                      className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-ice-scratch md:block"
                       aria-hidden
                     >
                       <div
@@ -144,11 +181,17 @@ function Table({
                         style={{ width: `${(o?.p_playoffs ?? 0) * 100}%` }}
                       />
                     </div>
-                    <span className="w-12">{pct(o?.p_playoffs) || "-"}</span>
+                    <span className="w-14">
+                      {oddsText(o?.p_playoffs, { settled: fate != null }) || "-"}
+                    </span>
                   </div>
                 </td>
-                <td className={`${CELL} md:table-cell`}>{pct(o?.p_division) || "-"}</td>
-                <td className={`${CELL} min-[360px]:table-cell`}>{pct(o?.p_cup) || "-"}</td>
+                <td className={`${CELL} md:table-cell`}>
+                  {oddsText(o?.p_division, { settled: fate === "out" }) || "-"}
+                </td>
+                <td className={`${CELL} min-[360px]:table-cell`}>
+                  {oddsText(o?.p_cup, { settled: fate === "out" }) || "-"}
+                </td>
               </tr>
             );
           })}
@@ -183,7 +226,7 @@ function FirstRound({ conf, rows }: { conf: string; rows: StandingsRow[] }) {
   const side = (r: StandingsRow | undefined, seed: string) =>
     r ? (
       <Link to={`/team/${r.team}`} className="flex min-h-[36px] items-center gap-2 hover:underline">
-        <TeamLogo team={r.team} size={22} />
+        <TeamLogo team={r.team} size={28} />
         <span className="display text-[19px] font-bold">{r.team}</span>
         <span className="text-[12px] text-ink-soft tabular-nums">
           {seed}, {r.points} pts
@@ -242,7 +285,7 @@ export default function StandingsPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6 md:py-12">
       <h1 className="display text-[38px] font-extrabold leading-none sm:text-[60px]">Standings</h1>
       <p className="mt-3 max-w-[60ch] text-[15px] text-ink-soft">
-        Playoff and Stanley Cup odds come from the latest season simulation.
+        Where every team stands, and its odds of making the playoffs and winning the Cup.
       </p>
       <div
         role="tablist"
@@ -276,6 +319,7 @@ export default function StandingsPage() {
             heading="h2"
             rows={[...st].sort(byRank("league_rank"))}
             odds={odds}
+            all={st}
             rank={(r) => r.league_rank}
             markPosition
           />
@@ -290,6 +334,7 @@ export default function StandingsPage() {
                   title={`${conf} Conference`}
                   rows={st.filter((r) => r.conference === conf).sort(byRank("conference_rank"))}
                   odds={odds}
+                  all={st}
                   rank={(r) => r.conference_rank}
                   markPosition
                 />
@@ -312,6 +357,7 @@ export default function StandingsPage() {
                       title={d.name}
                       rows={inDivision(d.name)}
                       odds={odds}
+                      all={st}
                       rank={(r) => r.division_rank}
                       cutAfter={3}
                     />
@@ -325,6 +371,7 @@ export default function StandingsPage() {
                         title={d.name}
                         rows={inDivision(d.name).slice(0, 3)}
                         odds={odds}
+                        all={st}
                         rank={(r) => r.division_rank}
                       />
                     ))}
@@ -334,6 +381,7 @@ export default function StandingsPage() {
                         .filter((r) => r.conference === conf && r.division_rank > 3)
                         .sort((a, b) => (a.wildcard_rank ?? 99) - (b.wildcard_rank ?? 99))}
                       odds={odds}
+                      all={st}
                       rank={(r) =>
                         r.wildcard_rank && r.wildcard_rank <= 2
                           ? `WC${r.wildcard_rank}`

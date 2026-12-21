@@ -3,7 +3,7 @@ import { TeamLogo } from "../components/TeamLogo";
 import { Link } from "react-router";
 import { motion, useReducedMotion } from "motion/react";
 import type { StandingsRow, TeamOdds } from "../api/types.gen";
-import { pct } from "../lib/format";
+import { oddsText, playoffFate } from "../lib/odds";
 import { useLive } from "../live/store";
 import { useMyTeam } from "../lib/myTeam";
 
@@ -13,11 +13,13 @@ function Row({
   r,
   odds,
   mine,
+  settled,
   cutline = false,
 }: {
   r: StandingsRow;
   odds?: TeamOdds;
   mine: boolean;
+  settled: boolean;
   cutline?: boolean;
 }) {
   const reduce = useReducedMotion();
@@ -31,18 +33,18 @@ function Row({
         to={`/team/${r.team}`}
         className="display inline-flex items-center gap-1.5 text-[16px] font-bold"
       >
-        <TeamLogo team={r.team} size={18} />
+        <TeamLogo team={r.team} size={22} />
         {r.team}
       </Link>
       <span className="text-right tabular-nums">{r.points}</span>
       <div
         className="h-1.5 overflow-hidden rounded-full bg-ice-scratch"
         role="img"
-        aria-label={`Playoff odds ${pct(odds?.p_playoffs)}`}
+        aria-label={`Playoff odds ${oddsText(odds?.p_playoffs, { settled })}`}
       >
         <div className="h-full bg-ink" style={{ width: `${(odds?.p_playoffs ?? 0) * 100}%` }} />
       </div>
-      <span className="text-right tabular-nums">{pct(odds?.p_playoffs)}</span>
+      <span className="text-right tabular-nums">{oddsText(odds?.p_playoffs, { settled })}</span>
       <span className="text-right tabular-nums text-ink-soft">
         {odds ? Math.round(odds.exp_points) : ""}
       </span>
@@ -58,6 +60,7 @@ export function StandingsPanel() {
   const [conf, setConf] = useState<(typeof CONFS)[number]>(() =>
     myTeam && teams[myTeam]?.conference === "Western" ? "Western" : "Eastern",
   );
+  const fate = (r: StandingsRow) => playoffFate(r, standings) != null;
   const rows = standings.filter((r) => r.conference === conf);
   const divisions = [...new Set(rows.map((r) => r.division))].sort();
   const top3 = (d: string) =>
@@ -103,7 +106,13 @@ export function StandingsPanel() {
           <h3 className="text-[15px] font-semibold text-ink-soft">{d}</h3>
           <ul>
             {top3(d).map((r) => (
-              <Row key={r.team} r={r} odds={odds[r.team]} mine={r.team === myTeam} />
+              <Row
+                key={r.team}
+                r={r}
+                odds={odds[r.team]}
+                mine={r.team === myTeam}
+                settled={fate(r)}
+              />
             ))}
           </ul>
         </div>
@@ -118,6 +127,7 @@ export function StandingsPanel() {
                 r={r}
                 odds={odds[r.team]}
                 mine={r.team === myTeam}
+                settled={fate(r)}
                 cutline={i === 2}
               />
             ))}

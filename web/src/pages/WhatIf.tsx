@@ -23,6 +23,7 @@ import { ShareMenu } from "../components/ShareMenu";
 import { scenarioShare } from "../whatif/share";
 import { useMyTeam } from "../lib/myTeam";
 import { useMedia } from "../lib/useMedia";
+import { oddsText } from "../lib/odds";
 
 const N_SIMS = 10_000;
 type View = "picks" | "forecast" | "bracket";
@@ -441,7 +442,7 @@ export default function WhatIfPage() {
             {updating
               ? "Recalculating odds"
               : focus
-                ? `${focus.team}: ${pct(focus.p_playoffs)} playoffs (${pp(focus.change)} from your picks)`
+                ? `${focus.team}: ${oddsText(focus.p_playoffs)} playoffs (${pp(focus.change)} from your picks)`
                 : pickCount && movers[0]
                   ? `Largest change: ${movers[0].team} ${pp(movers[0].change)}`
                   : "Pick a winner to update the odds."}
@@ -697,10 +698,10 @@ export default function WhatIfPage() {
                     </td>
                     {pickCount > 0 && (
                       <td className="text-right tabular-nums text-ink-soft">
-                        {pct(baseBy[t.team]?.p_playoffs)}
+                        {oddsText(baseBy[t.team]?.p_playoffs)}
                       </td>
                     )}
-                    <td className="text-right tabular-nums">{pct(t.p_playoffs)}</td>
+                    <td className="text-right tabular-nums">{oddsText(t.p_playoffs)}</td>
                     {pickCount > 0 && (
                       <td
                         className={`text-right tabular-nums ${Math.abs(d) < 0.0005 ? "text-ink-soft" : d > 0 ? "up" : "down"}`}
@@ -708,7 +709,7 @@ export default function WhatIfPage() {
                         {pp(d)}
                       </td>
                     )}
-                    <td className="text-right tabular-nums">{pct(t.p_cup)}</td>
+                    <td className="text-right tabular-nums">{oddsText(t.p_cup)}</td>
                   </motion.tr>
                 );
               })}

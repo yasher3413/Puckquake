@@ -16,7 +16,8 @@ import { useTour } from "../tour/store";
 import { useLive } from "../live/store";
 import { useMedia } from "../lib/useMedia";
 import { useMyTeam } from "../lib/myTeam";
-import { duration, monthDay, pct, pp } from "../lib/format";
+import { duration, monthDay, pp } from "../lib/format";
+import { oddsText } from "../lib/odds";
 
 /** Re-renders every 30 s so a countdown stays current. */
 function useNow(): number {
@@ -96,7 +97,7 @@ function TonightContext() {
               to={`/team/${myTeam}`}
               className="text-[13px] font-semibold hover:underline lg:text-right"
             >
-              {myTeam} {pct(odds.p_playoffs)} playoffs
+              {myTeam} {oddsText(odds.p_playoffs)} playoffs
               {initial && (
                 <span
                   className={`ml-2 lg:block lg:ml-0 ${odds.p_playoffs >= initial.p_playoffs ? "up" : "down"}`}

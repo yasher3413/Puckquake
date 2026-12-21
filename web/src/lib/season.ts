@@ -1,6 +1,9 @@
 /** Seasons with data, newest first (the backfill and the current season). */
 export const SEASONS = [20262027, 20252026, 20242025] as const;
 
+/** Regular-season games per team this season, as in config/leagues/nhl-2026-27.toml. */
+export const GAMES_PER_TEAM = 84;
+
 /** 20252026 -> "2025-26". */
 export function seasonLabel(season: number): string {
   const y = Math.floor(season / 10000);

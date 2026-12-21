@@ -4,7 +4,8 @@ import { useEnergy, useLeaders, useStateQuery, useTremors } from "../api/client"
 import { LineChart } from "../charts/LineChart";
 import { useWidth } from "../charts/useWidth";
 import type { LeadersResponse } from "../api/types.gen";
-import { pct, pp } from "../lib/format";
+import { pp } from "../lib/format";
+import { oddsText } from "../lib/odds";
 import { useDocumentMeta } from "../lib/meta";
 import { useMyTeam } from "../lib/myTeam";
 import { TremorLine } from "../panels/TremorFeed";
@@ -237,7 +238,7 @@ function LeaderBoard({
                         to={`/team/${r.team}`}
                         className="display relative z-10 inline-flex min-h-[28px] items-center gap-1 text-[14px] font-bold text-ink hover:underline"
                       >
-                        <TeamLogo team={r.team} size={16} />
+                        <TeamLogo team={r.team} size={20} />
                         {r.team}
                       </Link>
                     )}
@@ -321,7 +322,7 @@ function Energy() {
         yMax={yMax}
         series={series}
         formatX={(t) => `Day ${Math.round(t)}`}
-        formatY={(v) => v.toFixed(0)}
+        formatY={(v) => Math.round(v).toLocaleString("en-US")}
         ariaLabel="Cumulative league energy by day of season, in percentage points of playoff odds moved"
       />
       <p className="mt-2 text-[12px] text-ink-soft">
@@ -369,12 +370,16 @@ function Lottery() {
         {rows.map((o) => (
           <tr key={o.team} className="border-t border-ice-scratch">
             <td className="py-1.5">
-              <Link to={`/team/${o.team}`} className="display text-[16px] font-bold">
+              <Link
+                to={`/team/${o.team}`}
+                className="display inline-flex items-center gap-2 align-middle text-[18px] font-bold hover:underline"
+              >
+                <TeamLogo team={o.team} size={26} />
                 {o.team}
               </Link>
             </td>
-            <td className="text-right tabular-nums">{pct(o.p_bottom3 ?? 0)}</td>
-            <td className="text-right tabular-nums">{pct(o.p_last)}</td>
+            <td className="text-right tabular-nums">{oddsText(o.p_bottom3 ?? 0)}</td>
+            <td className="text-right tabular-nums">{oddsText(o.p_last)}</td>
             <td className="text-right tabular-nums">{Math.round(o.exp_points)}</td>
           </tr>
         ))}

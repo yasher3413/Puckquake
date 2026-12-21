@@ -6,11 +6,12 @@ import { useClock } from "../live/clock";
 import { useMyTeam } from "../lib/myTeam";
 import { useDarkScheme, useReducedMotion } from "../lib/useMedia";
 import { announceTremor } from "../lib/announce";
-import { arrow, liveClock, pct, pp } from "../lib/format";
+import { arrow, liveClock, pp } from "../lib/format";
 import { MapController, type MapLayout } from "./controller";
 import { TeamLogo } from "../components/TeamLogo";
 import type { GameSummary } from "../api/types.gen";
 import { teamTickColor } from "../lib/teamColor";
+import { oddsText } from "../lib/odds";
 
 const LIVE = new Set(["LIVE", "CRIT"]);
 
@@ -286,7 +287,7 @@ export function MapView() {
           const g = gameByTeam[p.id];
           const live = !!g && LIVE.has(g.state);
           const change = o && oddsStart[p.id] ? o.p_playoffs - oddsStart[p.id]!.p_playoffs : 0;
-          const label = `${t.name}${live ? ", playing now" : ""}. Playoff odds ${o ? pct(o.p_playoffs) : "unknown"}.${
+          const label = `${t.name}${live ? ", playing now" : ""}. Playoff odds ${o ? oddsText(o.p_playoffs) : "unknown"}.${
             change ? ` ${pp(change, 1, " percentage points")} today.` : ""
           }`;
           const size = p.r * 2;
@@ -357,7 +358,7 @@ export function MapView() {
                       {replaying ? "Odds in this replay" : "Playoff odds"}
                     </span>
                     <span className="display text-[22px] font-bold">
-                      {o ? pct(o.p_playoffs) : ""}
+                      {o ? oddsText(o.p_playoffs) : ""}
                     </span>
                   </div>
                   {change !== 0 && (
