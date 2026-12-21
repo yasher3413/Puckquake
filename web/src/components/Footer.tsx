@@ -9,6 +9,7 @@ const DISCLAIMER =
 
 const EXPLORE = [
   { to: "/", label: "Tonight" },
+  { to: "/night/today", label: "Scores" },
   { to: "/nights", label: "Nights" },
   { to: "/leaders", label: "Leaders" },
   { to: "/standings", label: "Standings" },
@@ -42,23 +43,6 @@ function Column({
   );
 }
 
-// Where every number and picture on the site comes from.
-const SOURCES = [
-  { before: "Games, shots, and shift charts from", label: "NHL.com", href: "https://www.nhl.com" },
-  {
-    before: "Standings checked against",
-    label: "NHL.com standings",
-    href: "https://www.nhl.com/standings",
-  },
-  {
-    before: "Preseason point totals from",
-    label: "Hockey-Reference",
-    href: "https://www.hockey-reference.com",
-  },
-  { before: "Logos and player photos from", label: "NHL.com", href: "https://www.nhl.com" },
-  { before: "Map from", label: "Natural Earth", href: "https://www.naturalearthdata.com" },
-];
-
 const sourceLink =
   "text-ink underline decoration-ice-scratch underline-offset-4 hover:decoration-ink";
 
@@ -69,7 +53,7 @@ export function Footer() {
   return (
     <footer className="border-t border-ice-scratch">
       <div className="mx-auto max-w-6xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 md:px-6 md:pt-10">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-[1.5fr_0.8fr_1fr_1.3fr] lg:gap-x-10">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-[1.5fr_1.2fr_0.7fr_1.2fr] lg:gap-x-10">
           <div className="col-span-2 lg:col-span-1">
             <Link to="/" className="display text-[30px] font-extrabold tracking-tight">
               Puckquake
@@ -83,7 +67,10 @@ export function Footer() {
                 Yash Gandhi
               </Link>
               . Found a bug?{" "}
-              <a href={`mailto:${EMAIL}`} className="font-semibold text-blue-line hover:underline">
+              <a
+                href={`mailto:${EMAIL}`}
+                className="font-semibold whitespace-nowrap text-blue-line hover:underline"
+              >
                 Email me
               </a>
               .
@@ -99,7 +86,11 @@ export function Footer() {
             </ul>
           </div>
           {/* The header's navigation is always on screen on phones. */}
-          <Column title="Explore" className="hidden md:block">
+          <Column
+            title="Explore"
+            className="hidden md:block"
+            listClassName="grid grid-cols-2 gap-x-6 space-y-0"
+          >
             {EXPLORE.map((l) => (
               <li key={l.to}>
                 <Link to={l.to} className={linkClass}>
@@ -121,8 +112,7 @@ export function Footer() {
               </li>
             ))}
           </Column>
-          {/* Phones get the sources as one sentence; the list is for wide screens. */}
-          <p className="col-span-2 text-[13px] text-ink-soft md:hidden">
+          <p className="col-span-2 max-w-[44ch] text-[13px] text-ink-soft lg:col-span-1">
             Data from{" "}
             <a href="https://www.nhl.com" target="_blank" rel="noreferrer" className={sourceLink}>
               NHL.com
@@ -147,26 +137,14 @@ export function Footer() {
             </a>
             .
           </p>
-          <div className="col-span-2 hidden md:block lg:col-span-1">
-            <Column title="Sources">
-              {SOURCES.map((src) => (
-                <li key={src.before} className="py-1 text-ink-soft">
-                  {src.before}{" "}
-                  <a href={src.href} target="_blank" rel="noreferrer" className={sourceLink}>
-                    {src.label}
-                  </a>
-                </li>
-              ))}
-            </Column>
-          </div>
         </div>
 
         <nav
           aria-label="All teams"
           className="mt-8 border-t border-ice-scratch pt-6 md:mt-10 md:pt-8"
         >
-          {/* Phones: one row of logos per division instead of 32 names. */}
-          <div className="space-y-3 md:hidden">
+          {/* One row of logos per division; the crests need no names. */}
+          <div className="grid gap-x-10 gap-y-3 md:grid-cols-2">
             {DIVISIONS.map((d) => (
               <div key={d.name}>
                 <h2 className="display text-[18px] font-bold text-ink">{d.name}</h2>
@@ -185,23 +163,6 @@ export function Footer() {
                   ))}
                 </ul>
               </div>
-            ))}
-          </div>
-          <div className="hidden grid-cols-2 gap-x-6 gap-y-8 md:grid md:grid-cols-4">
-            {DIVISIONS.map((d) => (
-              <Column key={d.name} title={d.name}>
-                {d.teams.map(([abbrev, name]) => (
-                  <li key={abbrev}>
-                    <Link
-                      to={`/team/${abbrev}`}
-                      className="flex min-h-[32px] min-w-0 items-center gap-2 hover:text-blue-line hover:underline"
-                    >
-                      <TeamLogo team={abbrev} size={18} />
-                      <span className="truncate">{name}</span>
-                    </Link>
-                  </li>
-                ))}
-              </Column>
             ))}
           </div>
         </nav>
