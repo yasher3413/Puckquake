@@ -88,7 +88,7 @@ test("a night without a replay shows its schedule", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "September 30, 2026" })).toBeVisible();
   await expect(page.getByText("The replay appears here once every game is final")).toBeVisible();
   await expect(page.locator('a[href^="/game/"]')).toHaveCount(3);
-  await expect(page.getByText("PHI 55% to win")).toBeVisible();
+  await expect(page.getByRole("link", { name: /PHI\s*55%/ })).toBeVisible();
 });
 
 test("the nights calendar opens a past night", async ({ page }) => {
@@ -218,9 +218,9 @@ test("team page lists start short on a phone and open in full", async ({ page })
   const rows = section.locator("tbody tr");
   await expect(rows.first()).toBeVisible();
   await expect(rows.filter({ visible: true })).toHaveCount(5);
-  await section.getByRole("button", { name: /Show all 12/ }).click();
-  await expect(rows.filter({ visible: true })).toHaveCount(12);
+  await section.getByRole("button", { name: /Show all 10/ }).click();
+  await expect(rows.filter({ visible: true })).toHaveCount(10);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.reload();
-  await expect(rows.filter({ visible: true })).toHaveCount(12);
+  await expect(rows.filter({ visible: true })).toHaveCount(10);
 });

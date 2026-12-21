@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PageMessage } from "../components/PageMessage";
 import { Link, useParams } from "react-router";
-import { api, useNights, useRecap } from "../api/client";
+import { api, useNights, useRecap, useStateQuery } from "../api/client";
 import type { GameSummary, ReplayBundleOut, StateResponse } from "../api/types.gen";
 import { startReplay } from "../live/bootstrap";
 import { useClock } from "../live/clock";
@@ -13,7 +13,7 @@ import { TonightPanel } from "../panels/TonightPanel";
 import { TremorFeed } from "../panels/TremorFeed";
 import { TeamLogo } from "../components/TeamLogo";
 import { SidePanels } from "../panels/SidePanels";
-import { localTime, longDate, pct } from "../lib/format";
+import { liveClock, localTime, longDate, pct } from "../lib/format";
 import { useDocumentMeta } from "../lib/meta";
 import { seasonOf, todayEastern } from "../lib/season";
 import { PageLoading } from "../components/PageLoading";
@@ -56,10 +56,65 @@ function NightNav({ date }: { date: string }) {
 type Status = "loading" | "ready" | "missing";
 
 const FINISHED = new Set(["FINAL", "OFF"]);
+const UPCOMING = new Set(["FUT", "PRE", "PPD"]);
 
 function homeWin(g: GameSummary): number | null {
-  const p = g.pregame;
+  const p = g.wp ?? (UPCOMING.has(g.state) ? g.pregame : null);
   return p ? p.home_reg + p.home_ot + p.home_so : null;
+}
+
+/** One game on the scoreboard: a line per team, and where it stands. */
+function ScoreCard({ g }: { g: GameSummary }) {
+  const done = FINISHED.has(g.state);
+  const live = !done && !UPCOMING.has(g.state);
+  const p = homeWin(g);
+  const scored = (live || done) && g.home_score != null && g.away_score != null;
+  const status = live
+    ? liveClock(g)
+    : done
+      ? `Final${g.last_period_type && g.last_period_type !== "REG" ? `/${g.last_period_type}` : ""}`
+      : g.state === "PPD"
+        ? "Postponed"
+        : localTime(g.start_utc);
+  const row = (team: string, score: number | null, chance: number | null, lost: boolean) => (
+    <span className={`flex min-h-[44px] items-center gap-3 ${done && lost ? "text-ink-soft" : ""}`}>
+      <TeamLogo team={team} size={38} />
+      <span className="display text-[26px] font-bold leading-none">{team}</span>
+      {!done && chance != null && (
+        <span className="text-[13px] text-ink-soft tabular-nums">{pct(chance, 0)}</span>
+      )}
+      {scored && (
+        <span className="display ml-auto text-[32px] font-extrabold leading-none tabular-nums">
+          {score}
+        </span>
+      )}
+    </span>
+  );
+  return (
+    <Link
+      to={`/game/${g.id}`}
+      className="block rounded-[var(--radius)] border border-ice-scratch bg-surface px-4 py-3 hover:border-ink-soft"
+    >
+      <span className="flex items-center justify-between gap-3 text-[13px]">
+        <span
+          className={`flex items-center gap-1.5 font-semibold tabular-nums ${live ? "text-goal" : ""}`}
+        >
+          {live && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-goal" />}
+          {status}
+        </span>
+        <span className="truncate text-ink-soft">{g.venue}</span>
+      </span>
+      <span className="mt-1 block">
+        {row(
+          g.away,
+          g.away_score,
+          p == null ? null : 1 - p,
+          (g.away_score ?? 0) < (g.home_score ?? 0),
+        )}
+        {row(g.home, g.home_score, p, (g.home_score ?? 0) < (g.away_score ?? 0))}
+      </span>
+    </Link>
+  );
 }
 
 /** The night's games before its replay exists: times, odds, and scores so far. */
@@ -67,23 +122,36 @@ function NightSchedule({ date }: { date: string }) {
   const games = useQuery({
     queryKey: ["games", date],
     queryFn: () => api<GameSummary[]>(`/games?date=${date}`),
-    refetchInterval: 60_000,
+    refetchInterval: 30_000,
   });
+  // The schedule carries pregame odds only; games on now take their current
+  // odds, or none, from the live league state.
+  const league = useStateQuery();
+  const liveNow = new Map((league.data?.live_games ?? []).map((g) => [g.id, g]));
+  // Games on now lead, then the ones still to come, then finals.
+  const order = (g: GameSummary) => (FINISHED.has(g.state) ? 2 : UPCOMING.has(g.state) ? 1 : 0);
   const list = [...(games.data ?? [])].sort(
-    (a, b) => Date.parse(a.start_utc) - Date.parse(b.start_utc),
+    (a, b) => order(a) - order(b) || Date.parse(a.start_utc) - Date.parse(b.start_utc),
   );
   const finished = list.every((g) => FINISHED.has(g.state));
-  const started = list.some((g) => g.state !== "FUT" && g.state !== "PRE");
+  const chances = list.some((g) => !FINISHED.has(g.state) && homeWin(g) != null);
+  const today = date === todayEastern();
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-10 md:px-6">
-      <h1 className="display text-[48px] font-bold">{longDate(date)}</h1>
-      <div className="mt-2">
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6 md:py-12">
+      <h1 className="display text-[38px] font-extrabold leading-none sm:text-[60px]">
+        {today ? "Scores" : longDate(date)}
+      </h1>
+      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <p className="text-[15px] text-ink-soft">
+          {today ? `${longDate(date)}. ` : ""}
+          {chances ? "Percentages are each team's chance to win." : ""}
+        </p>
         <NightNav date={date} />
       </div>
       {games.isLoading ? (
-        <p className="mt-3 text-ink-soft">Loading the schedule</p>
+        <p className="mt-6 text-ink-soft">Loading the schedule</p>
       ) : games.isError && !games.data ? (
-        <div className="mt-4">
+        <div className="mt-6">
           <p>The schedule could not load.</p>
           <button
             type="button"
@@ -94,58 +162,29 @@ function NightSchedule({ date }: { date: string }) {
           </button>
         </div>
       ) : list.length === 0 ? (
-        <p className="mt-3 text-ink-soft">No games are listed for this date.</p>
+        <p className="mt-6 text-ink-soft">No games are listed for this date.</p>
       ) : (
         <>
-          <p className="mt-3 text-ink-soft">
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {list.map((g) => (
+              <li key={g.id}>
+                <ScoreCard g={liveNow.get(g.id) ?? g} />
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 text-[14px] text-ink-soft">
             {finished
               ? "All games are final. The replay is unavailable."
-              : started
-                ? "Follow the scores on the live map. The replay appears here once every game is final."
-                : "The replay appears here once every game is final. Until then, the live map shows each goal as it happens."}
+              : "The replay appears here once every game is final."}{" "}
+            <Link
+              to="/"
+              className="font-semibold text-blue-line underline-offset-4 hover:underline"
+            >
+              Go to the live map
+            </Link>
           </p>
-          <ul className="mt-6 divide-y divide-ice-scratch border-y border-ice-scratch">
-            {list.map((g) => {
-              const p = homeWin(g);
-              const live = !FINISHED.has(g.state) && g.state !== "FUT" && g.state !== "PRE";
-              return (
-                <li key={g.id}>
-                  <Link
-                    to={`/game/${g.id}`}
-                    className="grid grid-cols-[1fr_auto] items-center gap-x-2 py-4 hover:text-blue-line"
-                  >
-                    <span className="display flex items-center gap-1 text-[21px] font-bold sm:gap-2 sm:text-[26px]">
-                      <TeamLogo team={g.away} size={32} />
-                      {g.away} <span className="text-[14px] font-normal text-ink-soft">at</span>{" "}
-                      <TeamLogo team={g.home} size={32} />
-                      {g.home}
-                    </span>
-                    <span className="text-right text-[14px] tabular-nums sm:text-base">
-                      {g.home_score != null && g.away_score != null
-                        ? `${g.away_score}-${g.home_score}${FINISHED.has(g.state) ? " final" : ""}`
-                        : localTime(g.start_utc)}
-                    </span>
-                    <span className="text-[13px] text-ink-soft">{g.venue}</span>
-                    <span className="text-right text-[13px] text-ink-soft tabular-nums">
-                      {live
-                        ? "Live"
-                        : p != null && !FINISHED.has(g.state)
-                          ? `${p >= 0.5 ? g.home : g.away} ${pct(Math.max(p, 1 - p), 0)} to win`
-                          : ""}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
         </>
       )}
-      <Link
-        to="/"
-        className="mt-6 inline-block font-semibold text-blue-line underline underline-offset-4"
-      >
-        Go to the live map
-      </Link>
     </div>
   );
 }
@@ -176,13 +215,12 @@ function ReplayActions({ bundle }: { bundle: ReplayBundleOut }) {
     useClock.getState().setPlaying(true);
   };
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ice-scratch bg-surface px-4 py-3 md:px-6">
-      <p className="text-[13px] text-ink-soft">Drag the seismograph to move through the night.</p>
+    <div className="flex items-center justify-end border-t border-ice-scratch bg-surface px-4 py-2 md:px-6 lg:absolute lg:right-3 lg:bottom-full lg:z-10 lg:mb-3 lg:border-0 lg:bg-transparent lg:p-0">
       <div className="flex gap-2">
         <button
           type="button"
           onClick={() => seek(0)}
-          className="min-h-10 rounded-[var(--radius)] border border-ice-scratch px-4 text-[13px] font-semibold hover:bg-ice-land"
+          className="min-h-10 rounded-[var(--radius)] border border-ice-scratch bg-surface px-4 text-[13px] font-semibold hover:bg-ice-land"
         >
           Restart
         </button>
@@ -210,8 +248,10 @@ function NightReplay({ date }: { date: string }) {
   const known = nights.data?.some((n) => n.night_date === date);
   const recap = useRecap(date, known === true);
   useDocumentMeta(
-    `${longDate(date)} replay`,
-    `Every goal of ${longDate(date)} and how far it moved the playoff race.`,
+    known === false ? `NHL scores, ${longDate(date)}` : `${longDate(date)} replay`,
+    known === false
+      ? `Scores, start times, and win chances for ${longDate(date)}.`
+      : `Every goal of ${longDate(date)} and how far it moved the playoff race.`,
   );
 
   useEffect(() => {
@@ -250,7 +290,7 @@ function NightReplay({ date }: { date: string }) {
       {/* Full-width rule, contents in the header's column so the title lines
         up with the logo. The header already says this is a replay. */}
       <header className="border-b border-ice-scratch">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-4 py-5 md:px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-x-4 gap-y-2 px-4 py-4 md:px-6 lg:max-w-none">
           <div>
             <h1 className="display text-[38px] font-bold md:text-[48px]">{longDate(date)}</h1>
             <p className="mt-2 text-[14px] text-ink-soft">
@@ -267,7 +307,7 @@ function NightReplay({ date }: { date: string }) {
         <div className="night-map relative min-w-0 flex-1 lg:col-start-1 lg:row-start-1">
           {loaded && status === "ready" ? <MapView /> : <PageLoading label="Loading the night" />}
         </div>
-        <div className="night-transport order-1 min-w-0 lg:col-start-1 lg:row-start-2">
+        <div className="night-transport relative order-1 min-w-0 lg:col-start-1 lg:row-start-2">
           {bundle && <ReplayActions bundle={bundle} />}
           <Seismograph />
         </div>
@@ -281,9 +321,9 @@ function NightReplay({ date }: { date: string }) {
       {recap.data && (
         <article
           aria-labelledby="night-recap-h"
-          className="order-2 border-t border-ice-scratch bg-surface px-4 py-8 md:px-6 md:py-12"
+          className="order-2 border-t border-ice-scratch bg-surface py-8 md:py-12"
         >
-          <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)] lg:gap-12">
+          <div className="mx-auto grid max-w-6xl gap-6 px-4 md:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)] lg:gap-12">
             <div>
               <h2
                 id="night-recap-h"
@@ -291,9 +331,6 @@ function NightReplay({ date }: { date: string }) {
               >
                 {recap.data.headline}
               </h2>
-              <p className="mt-4 text-[13px] text-ink-soft">
-                The night in review / {longDate(date)}
-              </p>
             </div>
             <div className="max-w-[70ch] space-y-4 text-[15px] leading-relaxed">
               {recap.data.body.split(/\n\s*\n/).map((para, i) => (
